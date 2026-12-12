@@ -516,6 +516,8 @@ table.rt tfoot td{border-bottom:0;font-weight:700;padding-top:10px}
 .chg.nw{background:#eef1f0;color:var(--muted)}
 .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:6px}
 .bar i{display:block;height:100%;background:var(--green)}
+.lock-bio{margin:2px 0 10px;background:var(--green-l);color:var(--green-d);border:1px solid #bfe8d6;border-radius:14px;height:46px;padding:0 22px;font-family:inherit;font-size:15px;font-weight:700}
+.lock-bio:disabled{opacity:.6}
 </style>
 <link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#00a86b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="مصاريفي">
 <script>
@@ -540,6 +542,7 @@ if ('serviceWorker' in navigator) {
     <div class="dots" id="dots">
       <i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i>
     </div>
+    <button class="lock-bio hidden" id="bioBtn">افتح بالبصمة</button>
     <div class="lock-msg" id="lockMsg"></div>
     <div class="pad" id="pad">
       <button class="key" data-k="1">1</button>
@@ -631,6 +634,7 @@ if ('serviceWorker' in navigator) {
       pin: null,
       sec: null,
       rec: null,
+      bio: null,
       wallets: [],
       cats: {
         expense: DEFAULT_CATS.expense.slice(),
@@ -694,6 +698,7 @@ if ('serviceWorker' in navigator) {
     if (!('goldAuto' in d.settings)) d.settings.goldAuto = null;
     if (!('fx' in d.settings)) d.settings.fx = null;
     if (!('sec' in d)) d.sec = null;
+    if (!('bio' in d)) d.bio = null;
     if (!('rec' in d)) d.rec = null;
     if (typeof d.settings.netBlocked !== 'boolean') d.settings.netBlocked = false;
     if (typeof d.settings.secPrompted !== 'boolean') d.settings.secPrompted = false;
@@ -1086,6 +1091,69 @@ if ('serviceWorker' in navigator) {
     gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 7.5 19l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3 13.6H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9.4a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>'
   };
 
+  /* ---------------- بصمة الجهاز (WebAuthn) — قفل فتح بس ---------------- */
+  function b64u(buf) {
+    var b = new Uint8Array(buf), s = '';
+    for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function unb64u(str) {
+    var s = String(str).replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    var raw = atob(s), out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  function bioSupported() {
+    return !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create &&
+      window.isSecureContext && location.hostname);
+  }
+  function bioAvailable() {
+    if (!bioSupported() || !PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) return Promise.resolve(false);
+    try { return PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function (v) { return !!v; }, function () { return false; }); }
+    catch (e) { return Promise.resolve(false); }
+  }
+  function bioEnabled() { return !!(S.bio && S.bio.id && S.bio.rp && S.bio.rp === location.hostname); }
+  function bioErrMsg(e) {
+    var n = e && (e.name || '');
+    if (n === 'NotAllowedError') return 'البصمة اتلغت أو مش مسموح بيها';
+    if (n === 'SecurityError') return 'البصمة مش مسموحة في الوضع ده';
+    if (n === 'InvalidStateError') return 'الجهاز ده متسجل قبل كده — جرّب تلغي وتفعّل تاني';
+    if (String(e && e.message) === 'no-authenticator') return 'مفيش بصمة مسجلة على الجهاز أو المتصفح مش بيدعمها';
+    return 'معرفناش نفعل البصمة';
+  }
+  function bioRegister() {
+    return bioAvailable().then(function (ok) {
+      if (!ok) throw new Error('no-authenticator');
+      var ch = new Uint8Array(32); crypto.getRandomValues(ch);
+      var uidb = new Uint8Array(16); crypto.getRandomValues(uidb);
+      return navigator.credentials.create({ publicKey: {
+        challenge: ch,
+        rp: { id: location.hostname, name: 'مصاريفي' },
+        user: { id: uidb, name: 'masareef', displayName: 'مصاريفي' },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
+        timeout: 60000, attestation: 'none'
+      } });
+    }).then(function (cred) {
+      if (!cred) throw new Error('cancelled');
+      S.bio = { id: b64u(cred.rawId), rp: location.hostname, at: Date.now() };
+      save('تفعيل البصمة');
+      return true;
+    });
+  }
+  function bioUnlock() {
+    if (!bioEnabled()) return Promise.resolve(false);
+    var ch = new Uint8Array(32); crypto.getRandomValues(ch);
+    try {
+      return navigator.credentials.get({ publicKey: {
+        challenge: ch, rpId: S.bio.rp,
+        allowCredentials: [{ type: 'public-key', id: unb64u(S.bio.id) }],
+        userVerification: 'required', timeout: 60000
+      } }).then(function (a) { return !!a; }, function () { return false; });
+    } catch (e) { return Promise.resolve(false); }
+  }
+
   /* ---------------- lock screen ---------------- */
   var pinBuf = '';
   var pinMode = 'enter';
@@ -1277,6 +1345,8 @@ if ('serviceWorker' in navigator) {
     resetBtn.classList.toggle('hidden', pinMode !== 'enter');
     var fgb = document.querySelector('[data-k="forgot"]');
     if (fgb) fgb.classList.toggle('hidden', pinMode !== 'enter');
+    var bb = document.getElementById('bioBtn');
+    if (bb) bb.classList.toggle('hidden', !(pinMode === 'enter' && bioEnabled()));
     paintDots();
   }
   function paintDots() {
@@ -1494,7 +1564,7 @@ if ('serviceWorker' in navigator) {
             '<span class="nm"><b>' + esc(w.name) + '</b><span>' + (w.opening ? 'رصيد افتتاحي ' + money(w.opening) : 'متاح للاستخدام') + '</span></span>' +
             '<span class="val ' + (b < 0 ? 'neg' : b > 0 ? 'pos' : 'zero') + '">' + money(b) + '</span></div>';
         }).join('')
-      : '<div class="empty"><b>مفيش خزن لسه</b>ضيف خزنة (كاش، إنستاباي، بنك) من «أدوات» عشان تبدأ.</div>';
+      : '<div class="empty"><b>مفيش خزن لسه</b>ضيف خزنة (كاش، إنستاباي، بنك) عشان تبدأ.<div class="btn-row" style="margin-top:10px"><button class="btn-mini wide" data-act="addWallet" style="background:var(--green);color:#fff">+ أضف خزنة</button></div></div>';
 
     var lockedRows = S.wallets.length
       ? S.wallets.map(function (w) {
@@ -1555,7 +1625,13 @@ if ('serviceWorker' in navigator) {
         '<button class="btn-big btn-in" data-act="addTx" data-type="in">+ فلوس دخلت</button>' +
         '<button class="btn-big btn-out" data-act="addTx" data-type="out">− فلوس طلعت</button>' +
       '</div>' +
-      '<button class="btn-mid" data-act="transfer">تحويل بين الخزن</button>' +
+      '<div class="btn-row" style="margin-top:10px">' +
+        '<button class="btn-mini wide" data-act="deposit" style="background:var(--green);color:#fff;height:46px;font-size:15px">+ إضافة فلوس في الخزنة</button>' +
+      '</div>' +
+      '<div class="btn-row" style="margin-top:8px">' +
+        '<button class="btn-mini" data-act="transfer">تحويل بين الخزن</button>' +
+        '<button class="btn-mini" data-act="addWallet">+ خزنة جديدة</button>' +
+      '</div>' +
 
       '<section class="card">' +
         '<div class="card-head"><h2>فلوس معايا حاليًا</h2><span class="spacer"></span>' +
@@ -1871,7 +1947,9 @@ if ('serviceWorker' in navigator) {
         '<button class="tool" data-act="changePin" style="border:0;padding:4px 0"><span class="ic">' + ICON.lock + '</span><span class="b"><b>تغيير الرقم السري</b><span>قفل التطبيق بـ٤ أرقام</span></span><span class="arw">' + ICON.chev + '</span></button>' +
         '<button class="tool" data-act="secSetup" style="border:0;padding:4px 0"><span class="ic">' + ICON.help + '</span><span class="b"><b>سؤال الأمان</b><span>' + (S.sec ? esc(SEC_QS[(S.sec.qi) || 0]) : 'مش محدد — حدده عشان تقدر ترجّع الرقم') + '</span></span><span class="arw">' + ICON.chev + '</span></button>' +
         '<button class="tool" data-act="showRec" style="border:0;padding:4px 0"><span class="ic">' + ICON.key + '</span><span class="b"><b>اعرض كود الاسترجاع</b><span>' + (S.rec ? 'محفوظ — بيه ترجّع الرقم لو نسيته' : 'لسه متعملش — اضغط عشان يتولد') + '</span></span><span class="arw">' + ICON.chev + '</span></button>' +
+        '<button class="tool" data-act="bioToggle" style="border:0;padding:4px 0"><span class="ic">' + ICON.lock + '</span><span class="b"><b>قفل بالبصمة</b><span>' + (bioEnabled() ? 'مفعّل — دوس للإلغاء' : (bioSupported() ? 'مش مفعّل — دوس للتفعيل' : 'مش مدعوم على المتصفح ده')) + '</span></span><span class="arw">' + ICON.chev + '</span></button>' +
         '<button class="tool" data-act="lockApp" style="border:0;padding:12px 0 4px"><span class="ic">' + ICON.key + '</span><span class="b"><b>اقفل التطبيق دلوقتي</b><span>هيطلب الرقم السري تاني</span></span><span class="arw">' + ICON.chev + '</span></button>' +
+        '<p class="hint">البصمة بتفتح التطبيق بس — البيانات مش مشفرة بيها، والرقم السري بيفضل شغال دايمًا كطريق بديل. لو مسحت بيانات المتصفح، أو غيّرت الجهاز، أو فتحت التطبيق من لينك تاني، هتحتاج تفعّلها تاني.</p>' +
         '<p class="hint">لو نسيت الرقم السري: من شاشة القفل اضغط «نسيت الرقم السري؟» وجاوب سؤال الأمان أو اكتب كود الاسترجاع، وتحدد رقم جديد من غير ما بياناتك تتمسح.</p></section>' +
 
       '<section class="card"><div class="card-head"><h2>اللغة</h2></div>' +
@@ -2282,13 +2360,13 @@ if ('serviceWorker' in navigator) {
   }
 
   /* ---------------- SHEET: transaction ---------------- */
-  function openTxSheet(type, id) {
+  function openTxSheet(type, id, walletId) {
     var tx = null;
     if (id) { for (var i = 0; i < S.txs.length; i++) if (S.txs[i].id === id) tx = S.txs[i]; }
     var draft = {
       type: tx ? tx.type : (type || 'out'),
       cat: tx ? tx.cat : '',
-      wallet: tx ? tx.wallet : (S.wallets[0] ? S.wallets[0].id : ''),
+      wallet: tx ? tx.wallet : (walletId || (S.wallets[0] ? S.wallets[0].id : '')),
       date: tx ? tx.date : todayISO(),
       amount: tx ? String(tx.amount) : '',
       note: tx ? (tx.note || '') : ''
@@ -2314,7 +2392,7 @@ if ('serviceWorker' in navigator) {
     }
 
     openSheet(
-      '<h3>' + (isEdit ? 'تعديل الحركة' : 'حركة جديدة') + '</h3>' +
+      '<h3>' + (isEdit ? 'تعديل الحركة' : (type === 'in' && walletId ? 'إضافة فلوس في الخزنة' : 'حركة جديدة')) + '</h3>' +
       '<div class="seg" style="margin-bottom:14px">' +
         '<button type="button" class="' + (draft.type === 'in' ? 'on in' : '') + '" data-t="in">فلوس دخلت</button>' +
         '<button type="button" class="' + (draft.type === 'out' ? 'on out' : '') + '" data-t="out">فلوس طلعت</button>' +
@@ -2531,9 +2609,40 @@ if ('serviceWorker' in navigator) {
   }
 
   /* ---------------- SHEET: transfer / lock / unlock ---------------- */
+  function openDepositSheet(walletId) {
+    if (!S.wallets.length) { openWalletSheet(null); toast('ضيف خزنة الأول وبعدها تحط فيها فلوس'); return; }
+    openTxSheet('in', null, walletId || (S.wallets[0] && S.wallets[0].id) || '');
+  }
+
+  /* خزنة تانية من غير ما يقف: بنضيفها هنا ونكمّل التحويل على طول */
+  function needSecondWallet() {
+    var first = S.wallets[0];
+    openSheet(
+      '<h3>محتاج خزنتين للتحويل</h3>' +
+      '<p class="hint" style="margin-top:0;font-size:14px">عندك خزنة واحدة بس' + (first ? ' («' + esc(first.name) + '»)' : '') + '. ضيف خزنة تانية (كاش في البيت، بنك، فودافون كاش…) وهيكمّل التحويل على طول.</p>' +
+      '<div class="field"><label>اسم الخزنة الجديدة</label><input id="nwName" type="text" placeholder="مثال: كاش في البيت"></div>' +
+      '<div class="field"><label>رصيدها الافتتاحي (اختياري)</label><input id="nwOpen" type="text" inputmode="decimal" placeholder="0"></div>' +
+      '<button class="btn-primary" id="nwSave">ضيف الخزنة وكمّل التحويل</button>' +
+      '<button class="btn-ghost" data-close="1" style="margin-top:10px">بعدين</button>'
+    );
+    document.getElementById('nwSave').addEventListener('click', function () {
+      var name = document.getElementById('nwName').value.trim();
+      var open = parseFloat(String(document.getElementById('nwOpen').value).replace(/[^\d.-]/g, '')) || 0;
+      if (!name) { toast('اكتب اسم الخزنة'); return; }
+      var clash = S.wallets.filter(function (x) { return x.name.trim() === name; });
+      if (clash.length) { toast('فيه خزنة اسمها «' + name + '» بالفعل'); return; }
+      S.wallets.push({ id: uid(), name: name, opening: open, locked: 0 });
+      save('إضافة مكان فلوس');
+      closeSheet();
+      render();
+      toast('اتضافت «' + name + '»');
+      moveSheet('transfer');
+    });
+  }
+
   function moveSheet(kind) {
-    if (!S.wallets.length) { toast('ضيف خزنة الأول'); return; }
-    if (kind === 'transfer' && S.wallets.length < 2) { toast('محتاج خزنتين على الأقل'); return; }
+    if (!S.wallets.length) { openWalletSheet(null); toast('ضيف خزنة الأول وبعدها تعمل التحويل'); return; }
+    if (kind === 'transfer' && S.wallets.length < 2) { needSecondWallet(); return; }
     var titles = { transfer: 'تحويل بين الخزن', lock: 'حط تحت البلاطة', unlock: 'طلّع من تحت البلاطة' };
     var subs = {
       transfer: 'الفلوس هتتنقل من خزنة لخزنة، الرصيد المتاح في الاتنين هيتعدل.',
@@ -2992,6 +3101,21 @@ if ('serviceWorker' in navigator) {
   });
   var forgotBtn = document.querySelector('[data-k="forgot"]');
   if (forgotBtn) forgotBtn.addEventListener('click', function () { openForgot(); });
+  var bioBtn = document.getElementById('bioBtn');
+  if (bioBtn) bioBtn.addEventListener('click', function () {
+    if (bioBtn.disabled) return;
+    bioBtn.disabled = true;
+    bioBtn.textContent = 'بيقرا البصمة…';
+    bioUnlock().then(function (ok) {
+      bioBtn.disabled = false;
+      bioBtn.textContent = 'افتح بالبصمة';
+      if (ok) { lockFail = 0; pinBuf = ''; hideLock(); render(); }
+      else {
+        var m = document.getElementById('lockMsg');
+        if (m) m.textContent = 'البصمة مش اشتغلت — اكتب الرقم السري';
+      }
+    });
+  });
 
   document.querySelectorAll('#tabbar .tab').forEach(function (tab) {
     tab.addEventListener('click', function () {
@@ -3113,6 +3237,19 @@ if ('serviceWorker' in navigator) {
     } else if (act === 'lockApp') {
       showLock();
       toast('اتقفل');
+    } else if (act === 'deposit') {
+      openDepositSheet(el.dataset.wallet || '');
+    } else if (act === 'bioToggle') {
+      if (!bioSupported()) { toast('المتصفح ده مش بيدعم قفل البصمة'); return; }
+      if (bioEnabled()) {
+        uiConfirm('إلغاء البصمة', 'هترجع تدخل بالرقم السري بس. متأكد؟', 'الغي البصمة', function () {
+          S.bio = null; save('إلغاء البصمة'); render(); toast('اتلغت البصمة');
+        }, true);
+      } else {
+        bioRegister().then(function () {
+          render(); toast('اتفعلت البصمة — هتقدر تفتح التطبيق بيها');
+        }).catch(function (e) { toast(bioErrMsg(e)); });
+      }
     } else if (act === 'secSetup') {
       openSecSetup();
     } else if (act === 'showRec') {
