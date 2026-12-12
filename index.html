@@ -1091,6 +1091,21 @@ if ('serviceWorker' in navigator) {
     gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 7.5 19l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3 13.6H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9.4a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>'
   };
 
+  /* ---------------- زرار رجوع الأندرويد: كل شيت/شاشة فرعية خطوة في الهيستوري ---------------- */
+  var navDepth = 0, skipPop = 0;
+  function navPush() { navDepth++; try { history.pushState({ ms: navDepth }, ''); } catch (e) { } }
+  function navPop() { if (navDepth > 0) { navDepth--; skipPop++; try { history.back(); } catch (e) { skipPop--; } } }
+  function navCloseTop() {
+    if (typeof SHEET_HOST !== 'undefined' && SHEET_HOST && SHEET_HOST.innerHTML) { SHEET_HOST.innerHTML = ''; return true; }
+    if (ui.view === 'settings') { ui.view = 'home'; render(); window.scrollTo(0, 0); return true; }
+    return false;
+  }
+  window.addEventListener('popstate', function () {
+    if (skipPop > 0) { skipPop--; return; }
+    if (navDepth > 0) navDepth--;
+    navCloseTop();
+  });
+
   /* ---------------- بصمة الجهاز (WebAuthn) — قفل فتح بس ---------------- */
   function b64u(buf) {
     var b = new Uint8Array(buf), s = '';
@@ -1319,6 +1334,9 @@ if ('serviceWorker' in navigator) {
   }
 
   function showLock() {
+    if (typeof SHEET_HOST !== 'undefined' && SHEET_HOST) SHEET_HOST.innerHTML = '';
+    if (navDepth > 0) { skipPop += navDepth; try { history.go(-navDepth); } catch (e) { } }
+    navDepth = 0;
     document.getElementById('main').classList.add('hidden');
     var uh = document.getElementById('undoHost');
     if (uh) uh.classList.add('hidden');
@@ -1776,6 +1794,7 @@ if ('serviceWorker' in navigator) {
   var SHEET_HOST = document.getElementById('sheetHost');
 
   function uiConfirm(title, text, okLabel, onOk, danger) {
+    if (!SHEET_HOST.innerHTML) navPush();
     SHEET_HOST.innerHTML =
       '<div class="sheet-wrap" data-close="1"><div class="sheet-bg"></div><div class="sheet">' +
         '<div class="grab"></div><h3>' + esc(title) + '</h3>' +
@@ -1791,10 +1810,11 @@ if ('serviceWorker' in navigator) {
   }
 
   function openSheet(html) {
+    if (!SHEET_HOST.innerHTML) navPush();
     SHEET_HOST.innerHTML = '<div class="sheet-wrap"><div class="sheet-bg" data-close="1"></div><div class="sheet"><div class="grab"></div>' + html + '</div></div>';
     SHEET_HOST.querySelector('.sheet').scrollTop = 0;
   }
-  function closeSheet() { SHEET_HOST.innerHTML = ''; }
+  function closeSheet() { SHEET_HOST.innerHTML = ''; navPop(); }
 
   /* ---------------- DUES ---------------- */
   var duesTab = 'in';
@@ -3119,6 +3139,7 @@ if ('serviceWorker' in navigator) {
 
   document.querySelectorAll('#tabbar .tab').forEach(function (tab) {
     tab.addEventListener('click', function () {
+      if (ui.view === 'settings' && tab.dataset.view !== 'settings') navPop();
       ui.view = tab.dataset.view;
       render();
       window.scrollTo(0, 0);
@@ -3133,6 +3154,7 @@ if ('serviceWorker' in navigator) {
       ui.month = shiftMonth(ui.month, Number(el.dataset.d));
       render();
     } else if (act === 'goHome') {
+      if (ui.view === 'settings') navPop();
       ui.view = 'home'; render(); window.scrollTo(0, 0);
     } else if (act === 'toolsTab') {
       tTab = el.dataset.tab; render(); window.scrollTo(0, 0);
@@ -3258,6 +3280,7 @@ if ('serviceWorker' in navigator) {
       ui.hide = !ui.hide;
       render();
     } else if (act === 'goTools') {
+      if (ui.view !== 'settings') navPush();
       ui.view = 'settings'; render(); window.scrollTo(0, 0);
     } else if (act === 'goTxs') {
       ui.view = 'txs'; render(); window.scrollTo(0, 0);
@@ -3265,8 +3288,10 @@ if ('serviceWorker' in navigator) {
       insMode = el.dataset.ins === 'y' ? 'y' : 'm';
       render();
     } else if (act === 'goDues') {
+      if (ui.view === 'settings') navPop();
       ui.view = 'dues'; render(); window.scrollTo(0, 0);
     } else if (act === 'goGoals') {
+      if (ui.view !== 'settings') navPush();
       setTab = 'money'; ui.view = 'settings'; render(); window.scrollTo(0, 0);
     } else if (act === 'addTx') {
       openTxSheet(el.dataset.type || 'out');
