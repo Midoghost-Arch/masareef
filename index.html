@@ -2041,6 +2041,13 @@ if ('serviceWorker' in navigator) {
     return v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
+  /* سعر الوحدة: لو أقل من ١ بنينة ٤ أرقام عشان ميبقاش ٠٫٠٢ */
+  function rateTxt(n) {
+    var v = Number(n) || 0;
+    var dg = Math.abs(v) < 1 ? 4 : 2;
+    return v.toLocaleString('en-US', { minimumFractionDigits: dg, maximumFractionDigits: dg });
+  }
+
   function pricesTabHTML() {
     var g = goldData(), f = fxData();
     var goldRows = [['٢٤', 'gold24', g.p24], ['٢١', 'gold21', g.p21], ['١٨', 'gold18', g.p18]].map(function (r) {
@@ -2131,15 +2138,20 @@ if ('serviceWorker' in navigator) {
     var rf = unitRate(cvState.from), rt = unitRate(cvState.to);
     var amt = Number(cvState.amt) || 0;
     var out = (rf != null && rt != null && rt > 0) ? (amt * rf / rt) : null;
-    var one = (rf != null && rt != null && rt > 0) ? (rf / rt) : null;
     return '<div class="cv">' +
       '<div class="cv-box"><span>من</span><input id="cvAmt" type="text" inputmode="decimal" placeholder="0" value="' + esc(cvState.amt) + '">' +
-        '<select id="cvFrom" data-act="cvChange">' + opts(cvState.from) + '</select></div>' +
+        '<select id="cvFrom">' + opts(cvState.from) + '</select></div>' +
       '<button class="cv-sw" data-act="cvSwap" aria-label="تبديل">⇅</button>' +
       '<div class="cv-box out"><span>يساوي</span><b class="num">' + (out == null ? '—' : dec(out)) + '</b>' +
-        '<select id="cvTo" data-act="cvChange">' + opts(cvState.to) + '</select></div>' +
+        '<select id="cvTo">' + opts(cvState.to) + '</select></div>' +
       '</div>' +
-      '<p class="hint" style="text-align:center;margin-top:14px">' + (one == null ? 'اعمل تحديث للأسعار الأول' : '1 ' + unitLabel(cvState.from) + ' = ' + dec(one) + ' ' + unitLabel(cvState.to)) + '</p>';
+      '<p class="hint cv-one" style="text-align:center;margin-top:14px">' + cvOneLine() + '</p>';
+  }
+
+  function cvOneLine() {
+    var rf = unitRate(cvState.from), rt = unitRate(cvState.to);
+    var one = (rf != null && rt != null && rt > 0) ? (rf / rt) : null;
+    return one == null ? 'اعمل تحديث للأسعار الأول' : '1 ' + unitLabel(cvState.from) + ' = ' + rateTxt(one) + ' ' + unitLabel(cvState.to);
   }
 
   function calcEval(expr) {
@@ -3107,12 +3119,14 @@ if ('serviceWorker' in navigator) {
     var t = e.target;
     if (!t || t.id !== 'cvAmt') return;
     cvState.amt = t.value;
-    var rf = fxRate(cvState.from), rt = fxRate(cvState.to);
+    var rf = unitRate(cvState.from), rt = unitRate(cvState.to);
     var amt = Number(cvState.amt) || 0;
     var out = document.querySelector('.cv-box.out b');
     if (out) {
-      out.textContent = (rf != null && rt != null && rt > 0) ? dec(amt * rf / rt) + ' ' + cvState.to : '—';
+      out.textContent = (rf != null && rt != null && rt > 0) ? dec(amt * rf / rt) : '—';
     }
+    var hint = document.querySelector('.cv-one');
+    if (hint) hint.textContent = cvOneLine();
   });
 
   document.getElementById('pad').addEventListener('click', function (e) {
