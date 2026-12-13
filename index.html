@@ -734,7 +734,7 @@ if ('serviceWorker' in navigator) {
 
   /* ---------------- تراجع عن آخر خطوة ---------------- */
   var undoStack = [];
-  var prevSnapshot = null;
+  var prevSnapshot;
 
   function save(label) {
     var now = JSON.stringify(S);
