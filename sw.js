@@ -1,6 +1,6 @@
 /* مصاريفي — service worker: يخلي التطبيق يفتح أوفلاين ويجيب أي تحديث جديد أول ما النت يبقى موجود */
-const CACHE = 'masareef-2026-12-13j';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = 'masareef-2026-12-13k';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './favicon-32.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
