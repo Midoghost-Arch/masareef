@@ -597,6 +597,7 @@ if ('serviceWorker' in navigator) {
 
   <div id="undoHost"></div>
   <div id="sheetHost"></div>
+  <input id="importAny" type="file" accept="application/json,.json" class="hidden">
   <div class="toast hidden" id="toast"><span></span></div>
 </div>
 
@@ -1873,6 +1874,11 @@ if ('serviceWorker' in navigator) {
       '</section>' +
 
       reminderCard() + dueCard() +
+      '<section class="card"><div class="card-head"><h2>نسخة احتياطية</h2><span class="spacer"></span>' +
+          '<span class="c">بياناتك على تليفونك بس</span></div>' +
+        '<button class="btn-primary" data-act="backupExport" style="height:46px;font-size:14.5px">نزّل ملف فيه كل بياناتك</button>' +
+        '<div class="btn-row" style="margin-top:8px"><button class="btn-ghost" data-act="backupImport" style="height:44px;font-size:14px">استرجع من ملف</button></div>' +
+      '</section>' +
       '<section class="card">' +
         '<div class="card-head"><h2>آخر العمليات</h2><span class="spacer"></span>' +
           '<button class="chip-btn" data-act="goTxs">كل العمليات</button></div>' +
@@ -2177,7 +2183,9 @@ if ('serviceWorker' in navigator) {
 
       '<section class="card"><div class="card-head"><h2>البيانات</h2></div>' +
         '<button class="tool" data-act="refreshApp" style="border:0;padding:4px 0"><span class="ic">' + ICON.refresh + '</span><span class="b"><b>تحديث التطبيق</b><span>يعيد التحميل من غير ما يضيع أي بيانات</span></span><span class="arw">' + ICON.chev + '</span></button>' +
-        '<button class="tool" data-act="backup" style="border:0;padding:4px 0"><span class="ic">' + ICON.dl + '</span><span class="b"><b>نسخة احتياطية</b><span>تصدير واستيراد كل البيانات (JSON)</span></span><span class="arw">' + ICON.chev + '</span></button>' +
+        '<button class="tool" data-act="backupExport" style="border:0;padding:4px 0"><span class="ic">' + ICON.dl + '</span><span class="b"><b>نزّل نسخة احتياطية</b><span>ملف فيه كل بياناتك — احفظه بره التليفون</span></span><span class="arw">' + ICON.chev + '</span></button>' +
+        '<button class="tool" data-act="backupImport" style="border:0;padding:4px 0"><span class="ic">' + ICON.refresh + '</span><span class="b"><b>استرجع من ملف</b><span>يرجّع بياناتك من نسخة نزّلتها قبل كده</span></span><span class="arw">' + ICON.chev + '</span></button>' +
+        '<button class="tool" data-act="backup" style="border:0;padding:4px 0"><span class="ic">' + ICON.key + '</span><span class="b"><b>نسخة كنص</b><span>لو التحميل مش شغال — اعرض أو الصق النص</span></span><span class="arw">' + ICON.chev + '</span></button>' +
         '<button class="tool" data-act="wipe" style="border:0;padding:12px 0 4px"><span class="ic" style="background:#fdeaea;color:var(--red)">' + ICON.trash + '</span><span class="b"><b>مسح كل البيانات</b><span>حذف نهائي من الجهاز</span></span><span class="arw">' + ICON.chev + '</span></button></section>';
   }
 
@@ -3354,6 +3362,67 @@ if ('serviceWorker' in navigator) {
     paint();
   }
 
+  /* ---------------- النسخة الاحتياطية: زرار واحد لكل حاجة ---------------- */
+  function backupName() { return 'masareef-backup-' + todayISO() + '.json'; }
+
+  function exportBackup() {
+    var json = JSON.stringify(S, null, 2);
+    var name = backupName();
+    try {
+      var blob = new Blob([json], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      toast('اتنزلت نسخة: ' + name);
+    } catch (e) {
+      openBackupSheet();
+      toast('التحميل مش متاح هنا — انسخ النص من هنا');
+    }
+  }
+
+  function startImport() {
+    var inp = document.getElementById('importAny');
+    if (!inp) return;
+    inp.value = '';
+    inp.onchange = function () {
+      var f = inp.files && inp.files[0];
+      if (!f) return;
+      var r = new FileReader();
+      r.onload = function () { importBackupText(String(r.result || '')); };
+      r.onerror = function () { toast('مقدرناش نقرأ الملف'); };
+      r.readAsText(f);
+    };
+    inp.click();
+  }
+
+  function importBackupText(raw) {
+    raw = String(raw || '').trim();
+    if (!raw) { toast('الملف فاضي'); return; }
+    var parsed;
+    try { parsed = JSON.parse(raw); } catch (e) { toast('الملف مش نسخة صحيحة'); return; }
+    if (!parsed || typeof parsed !== 'object' || !parsed.wallets || !parsed.txs) { toast('الملف مش نسخة من التطبيق'); return; }
+    var nW = (parsed.wallets || []).length, nT = (parsed.txs || []).length;
+    var last = (parsed.txs || []).slice().sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); })[0];
+    uiConfirm('استرجاع نسخة', 'النسخة فيها ' + nW + (nW === 1 ? ' خزنة' : ' خزن') + ' و' + nT + (nT === 1 ? ' حركة' : ' حركة') + (last ? ' (آخر حركة ' + fmtDay(last.date) + ')' : '') + '. البيانات الحالية هتتبدل بالنسخة دي. متأكد؟', 'استرجع', function () {
+      var pin = S.pin;
+      save('استرجاع نسخة');
+      S = fixState(parsed);
+      S.pin = pin;
+      save();
+      ui.month = thisMonth();
+      ui.filter = { month: thisMonth(), wallet: 'all', type: 'all', cat: 'all', q: '' };
+      ui.view = 'home';
+      render();
+      toast('رجعت البيانات: ' + nT + ' حركة');
+      showUndo();
+    }, true);
+  }
+
   /* ---------------- SHEET: backup ---------------- */
   function openBackupSheet() {
     var json = JSON.stringify(S, null, 2);
@@ -3826,6 +3895,10 @@ if ('serviceWorker' in navigator) {
       openZakatSheet();
     } else if (act === 'cats') {
       openCatsSheet();
+    } else if (act === 'backupExport') {
+      exportBackup();
+    } else if (act === 'backupImport') {
+      startImport();
     } else if (act === 'backup') {
       openBackupSheet();
     } else if (act === 'changePin') {
