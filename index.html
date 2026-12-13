@@ -766,6 +766,7 @@ if ('serviceWorker' in navigator) {
     if (typeof d.settings.goldPrice !== 'number') d.settings.goldPrice = 0;
     if (!d.settings.currency) d.settings.currency = 'ج.م';
     if (typeof d.settings.budget !== 'number') d.settings.budget = 0;
+    if (typeof d.settings.monthIncome !== 'number') d.settings.monthIncome = 0;
     if (!('goldAuto' in d.settings)) d.settings.goldAuto = null;
     if (!('fx' in d.settings)) d.settings.fx = null;
     if (!('sec' in d)) d.sec = null;
@@ -970,26 +971,41 @@ if ('serviceWorker' in navigator) {
     var y = Number(String(m).slice(0, 4)), mo = Number(String(m).slice(5, 7));
     return new Date(y, mo, 0).getDate();
   }
+  /* التزامات الشهر: أقساط واشتراكات مستحقة الشهر ده */
+  function monthDuesInfo(m) {
+    var total = 0, count = 0;
+    (S.recurs || []).forEach(function (r) {
+      if (r.done || (r.kind === 'out' ? 'out' : 'in') !== 'out') return;
+      if (String(r.nextDue || '').slice(0, 7) !== m) return;
+      total += Number(r.amount) || 0; count++;
+    });
+    (S.dues || []).forEach(function (d) {
+      if (d.done || d.dir !== 'out') return;
+      if (String(d.date || '').slice(0, 7) !== m) return;
+      total += Number(d.amount) || 0; count++;
+    });
+    return { total: total, count: count };
+  }
+  /* أرقام الشهر: مرتبه وميزانية المصروف اللي كتبهم بنفسه — مش من أرصدة الخزن */
   function monthLeftInfo() {
     var m = thisMonth();
     var t = monthTotals(m);
     var dim = daysInMonth(m);
     var day = Number(todayISO().slice(8, 10)) || 1;
     var daysLeft = Math.max(1, dim - day + 1);
-    var setBudget = Number(S.settings.budget) || 0;
-    var fromIncome = !setBudget && t.income > 0;
-    var budget = setBudget || (fromIncome ? t.income : 0);
-    if (!budget) {
-      return { none: true, month: m, day: day, dim: dim, daysLeft: daysLeft, income: t.income, expense: t.expense, budget: 0, left: 0, perDay: 0, pace: t.expense / Math.max(1, day), projected: 0, fromIncome: false, setBudget: 0 };
-    }
-    var left = budget - t.expense;
-    var perDay = left > 0 ? left / daysLeft : 0;
+    var income = Number(S.settings.monthIncome) || 0;
+    var budget = Number(S.settings.budget) || 0;
+    var du = monthDuesInfo(m);
+    var left = budget > 0 ? budget - t.expense : 0;
+    var perDay = budget > 0 && left > 0 ? left / daysLeft : 0;
     var pace = t.expense / Math.max(1, day);
     var projected = t.expense + pace * (daysLeft - 1);
     return {
       month: m, day: day, dim: dim, daysLeft: daysLeft,
-      income: t.income, expense: t.expense, budget: budget, left: left,
-      perDay: perDay, pace: pace, projected: projected, fromIncome: fromIncome, setBudget: setBudget, none: false
+      income: income, walletIncome: t.income, expense: t.expense,
+      budget: budget, left: left, perDay: perDay, pace: pace, projected: projected,
+      dues: du.total, duesCount: du.count,
+      none: !(budget > 0), noNums: !(budget > 0 || income > 0)
     };
   }
 
@@ -1963,9 +1979,9 @@ if ('serviceWorker' in navigator) {
         if (ml.none) {
           return '<section class="card"><div class="card-head"><h2>فاضل كام للشهر</h2><span class="spacer"></span>' +
               '<span class="c">فاضل ' + ml.daysLeft + (ml.daysLeft === 1 || ml.daysLeft >= 11 ? ' يوم' : ' أيام') + '</span></div>' +
-            '<p class="hint" style="margin:2px 2px 10px;font-size:14px;line-height:1.9">مفيش ميزانية محددة للشهر ده. حدد ميزانية الشهر عشان نحسبلك تقدر تصرف كام في اليوم — مش بنحسبها من أرصدتك لوحدها.</p>' +
-            '<button class="btn-primary" data-act="setBudget" style="height:46px;font-size:14.5px">حدد ميزانية الشهر</button>' +
-            (ml.income > 0 ? '<p class="hint" style="margin:8px 2px 0">دخل الشهر المسجل: ' + money(ml.income) + '</p>' : '') +
+            '<p class="hint" style="margin:2px 2px 10px;font-size:14px;line-height:1.9">مفيش ميزانية محددة للشهر ده. مرتبك وميزانية المصروف بيتكتبوا في قسم «شهر ' + fmtMonth(ml.month) + '» جوه تاب الالتزامات — ومش بنحسبها من أرصدة خزنك.</p>' +
+            '<button class="btn-primary" data-act="goMonth" style="height:46px;font-size:14.5px">افتح قسم الشهر</button>' +
+            (ml.income > 0 ? '<p class="hint" style="margin:8px 2px 0">مرتبك المسجل: ' + money(ml.income) + ' — ناقص ميزانية المصروف</p>' : '') +
             '</section>';
         }
         var over = ml.left <= 0;
@@ -1976,10 +1992,10 @@ if ('serviceWorker' in navigator) {
             '<button class="chip-btn" data-act="setBudget" style="margin-inline-start:6px">تعديل</button></div>' +
           '<div class="rows" style="gap:0">' +
             '<div class="row" style="padding-top:0"><span class="nm"><b>' + (over ? 'الزيادة' : 'فاضل من الشهر') + '</b>' +
-              '<span>' + (ml.fromIncome ? 'دخل الشهر المسجل ' + money(ml.income) : 'ميزانية الشهر ' + money(ml.budget)) + ' − مصروف ' + money(ml.expense) + '</span></span>' +
+              '<span>ميزانية الشهر ' + money(ml.budget) + ' − مصروف ' + money(ml.expense) + '</span></span>' +
               '<span class="val ' + (over ? 'neg' : '') + '">' + (ui.hide ? '••••' : money(Math.abs(ml.left))) + '</span></div>' +
             '<div class="row"><span class="nm"><b>على معدلك الحالي</b><span>بتصرف ' + (ui.hide ? '••••' : money(ml.pace)) + ' في اليوم · الشهر كده يخلص على ' + (ui.hide ? '••••' : money(ml.projected)) + '</span></span></div>' +
-            (ml.fromIncome ? '<div class="row"><span class="nm"><b>الميزانية من دخل الشهر</b><span>سجّل دخل الشهر فبقى هو الميزانية — تقدر تحدد ميزانية لوحدها من «تعديل»</span></span></div>' : '') +
+            '<div class="row"><span class="nm"><b>مرتبك الشهر ده</b><span>' + (ml.income > 0 ? money(ml.income) : 'مش محدد') + (ml.duesCount ? ' · التزامات الشهر ' + money(ml.dues) : '') + '</span></span></div>' +
           '</div></section>';
       })() +
 
@@ -2725,6 +2741,40 @@ if ('serviceWorker' in navigator) {
       '</div></div>';
   }
 
+  /* قسم الشهر: مرتبه وميزانية المصروف — كل حاجة من إيده */
+  function monthSectionHTML() {
+    var ml = monthLeftInfo();
+    var over = ml.budget > 0 && ml.left <= 0;
+    var rows = '';
+    function row(name, sub, val, cls) {
+      return '<div class="row"><span class="nm"><b>' + name + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</span>' +
+        (val !== null ? '<span class="val ' + (cls || '') + '">' + val + '</span>' : '') + '</div>';
+    }
+    if (ml.noNums) {
+      return '<section class="card" id="monthCard">' +
+        '<div class="card-head"><h2>شهر ' + fmtMonth(ml.month) + '</h2><span class="spacer"></span>' +
+          '<span class="c">فاضل ' + ml.daysLeft + (ml.daysLeft === 1 || ml.daysLeft >= 11 ? ' يوم' : ' أيام') + '</span></div>' +
+        '<p class="hint" style="margin:2px 2px 10px;font-size:14px;line-height:1.9">لسه مدخلتش مرتبك ولا ميزانية المصروف للشهر ده. اكتبهم هنا وأنا أحسبلك الفاضل وتقدر تصرف كام في اليوم — من غير ما ألمس أرصدة خزنك.</p>' +
+        '<button class="btn-primary" data-act="setBudget" style="height:46px;font-size:14.5px">اكتب أرقام الشهر</button>' +
+        (ml.duesCount ? '<p class="hint" style="margin:8px 2px 0">التزامات الشهر: ' + money(ml.dues) + ' · ' + cnt(ml.duesCount) + '</p>' : '') +
+        '</section>';
+    }
+    rows += row('مرتبي / دخل الشهر', ml.income > 0 ? '' : 'مش محدد', ml.income > 0 ? money(ml.income) : null);
+    rows += row('ميزانية المصروف', ml.budget > 0 ? '' : 'مش محددة', ml.budget > 0 ? money(ml.budget) : null);
+    rows += row('مصروف الشهر المسجل', 'من الحركات اللي سجلتها', money(ml.expense));
+    if (ml.budget > 0) {
+      rows += row(over ? 'زيادة على الميزانية' : 'فاضل من الميزانية', 'ميزانية ' + money(ml.budget) + ' − مصروف ' + money(ml.expense), (ui.hide ? '••••' : money(Math.abs(ml.left))), over ? 'neg' : 'pos');
+      rows += row('تقدر تصرف في اليوم', 'فاضل ' + ml.daysLeft + ' يوم', (ui.hide ? '••••' : money(ml.perDay)), over ? 'neg' : '');
+    }
+    if (ml.duesCount) rows += row('التزامات الشهر', cnt(ml.duesCount) + ' — مش متخصومة من المصروف المسجل', money(ml.dues));
+    return '<section class="card" id="monthCard">' +
+      '<div class="card-head"><h2>شهر ' + fmtMonth(ml.month) + '</h2><span class="spacer"></span>' +
+        '<span class="c">فاضل ' + ml.daysLeft + (ml.daysLeft === 1 || ml.daysLeft >= 11 ? ' يوم' : ' أيام') + '</span></div>' +
+      '<div class="rows" style="gap:0">' + rows + '</div>' +
+      '<div class="btn-row" style="margin-top:10px"><button class="btn-mini" data-act="setBudget">تعديل أرقام الشهر</button></div>' +
+      '</section>';
+  }
+
   function duesHTML() {
     var outs = (S.recurs || []).filter(function (r) { return r.kind === 'out'; }).sort(function (a, b) { return a.nextDue < b.nextDue ? -1 : 1; });
     var ins = (S.recurs || []).filter(function (r) { return r.kind === 'in'; }).sort(function (a, b) { return a.nextDue < b.nextDue ? -1 : 1; });
@@ -2747,6 +2797,7 @@ if ('serviceWorker' in navigator) {
       '<div class="page-head"><h1>التزامات</h1><span class="spacer"></span>' +
         '<button class="pill-btn" data-act="addRecur" data-kind="out">+ التزام جديد</button>' +
       '</div>' +
+      monthSectionHTML() +
       '<p class="hint">اشتراكات وأقساط وإيجار وجمعية… يوم الاستحقاق هيظهرلك تنبيه في الرئيسية (وكمان ٣ أيام قبله)، والمبلغ هيفضل في «فلوس عليا» لحد ما تسدّد.</p>' +
       (ui.undo ? '<button class="chip-btn" data-act="undoRecur" style="background:#fff3cd;color:#7a5c05">تراجع عن آخر سداد/قبض</button>' : '') +
       '<div class="hr-line"></div>' +
@@ -4207,27 +4258,43 @@ if ('serviceWorker' in navigator) {
     toast('اتحفظت — مفيش رجوع في الخطوات دي');
   }
 
-  function openBudgetSheet() {
-    var cur = Number(S.settings.budget) || 0;
-    openSheet('<h3>ميزانية الشهر</h3>' +
-      '<p class="hint" style="margin-top:0;font-size:14px;line-height:1.9">اكتب المبلغ اللي عايز تصرفه الشهر ده. الكارت هيحسب منه «فاضل من الشهر» و«تقدر تصرف في اليوم».</p>' +
-      '<div class="field"><label>ميزانية ' + fmtMonth(thisMonth()) + '</label>' +
-        '<input id="bAmt" type="text" inputmode="decimal" placeholder="0" value="' + esc(cur ? String(cur) : '') + '" style="font-size:24px;font-weight:800;text-align:center"></div>' +
-      '<button class="btn-primary" id="bSave">احفظ الميزانية</button>' +
-      (cur ? '<div class="btn-row" style="margin-top:8px"><button class="btn-ghost" id="bClear">امسح الميزانية</button></div>' : ''));
-    var saveBtn = document.getElementById('bSave');
-    if (saveBtn) saveBtn.addEventListener('click', function () {
-      var v = parseFloat(String(document.getElementById('bAmt').value).replace(/[^\d.]/g, ''));
-      if (!v || v <= 0) { toast('اكتب مبلغ صحيح'); return; }
-      S.settings.budget = Math.round(v * 100) / 100;
-      save('ميزانية الشهر'); closeSheet(); render();
-      toast('ميزانية الشهر: ' + money(S.settings.budget));
+  function openMonthSheet() {
+    var m = thisMonth();
+    var inc = Number(S.settings.monthIncome) || 0;
+    var bud = Number(S.settings.budget) || 0;
+    var rec = monthTotals(m).income;
+    openSheet('<h3>أرقام شهر ' + fmtMonth(m) + '</h3>' +
+      '<p class="hint" style="margin-top:0;font-size:14px;line-height:1.9">اكتب مرتبك (أو دخل الشهر) وميزانية المصروف اللي ناوي تصرفها. الكارت هيحسب «فاضل من الشهر» و«تقدر تصرف في اليوم» من الأرقام دي بس — مفيش أي حساب من أرصدة خزنك.</p>' +
+      '<div class="field"><label>مرتبي / دخل الشهر</label>' +
+        '<input id="mInc" type="text" inputmode="decimal" placeholder="0" value="' + esc(inc ? String(inc) : '') + '" style="font-size:22px;font-weight:800;text-align:center"></div>' +
+      (rec > 0 ? '<button class="chip-btn" id="mUseInc" style="margin:0 0 12px">استخدم دخل الشهر المسجل (' + money(rec) + ')</button>' : '') +
+      '<div class="field"><label>ميزانية المصروف للشهر</label>' +
+        '<input id="mBud" type="text" inputmode="decimal" placeholder="0" value="' + esc(bud ? String(bud) : '') + '" style="font-size:22px;font-weight:800;text-align:center"></div>' +
+      '<button class="btn-primary" id="mSave">احفظ أرقام الشهر</button>' +
+      ((inc || bud) ? '<div class="btn-row" style="margin-top:8px"><button class="btn-ghost" id="mClear">امسح أرقام الشهر</button></div>' : '') +
+      '<p class="hint" style="margin:10px 2px 0;font-size:13px">الأرقام دي بتفضل شهر ورا شهر لحد ما تغيرها.</p>');
+    var useInc = document.getElementById('mUseInc');
+    if (useInc) useInc.addEventListener('click', function () {
+      var el = document.getElementById('mInc');
+      if (el) el.value = String(Math.round(rec * 100) / 100);
+      useInc.style.display = 'none';
     });
-    var clearBtn = document.getElementById('bClear');
+    var saveBtn = document.getElementById('mSave');
+    if (saveBtn) saveBtn.addEventListener('click', function () {
+      var iv = parseFloat(String(document.getElementById('mInc').value).replace(/[^\d.]/g, ''));
+      var bv = parseFloat(String(document.getElementById('mBud').value).replace(/[^\d.]/g, ''));
+      if (!iv && !bv) { toast('اكتب مرتبك أو ميزانية المصروف'); return; }
+      S.settings.monthIncome = Math.round((iv || 0) * 100) / 100;
+      S.settings.budget = Math.round((bv || 0) * 100) / 100;
+      save('أرقام الشهر'); closeSheet(); render();
+      toast(S.settings.budget > 0 ? 'ميزانية الشهر: ' + money(S.settings.budget) : 'اتحفظ مرتب الشهر');
+    });
+    var clearBtn = document.getElementById('mClear');
     if (clearBtn) clearBtn.addEventListener('click', function () {
+      S.settings.monthIncome = 0;
       S.settings.budget = 0;
-      save('مسح ميزانية الشهر'); closeSheet(); render();
-      toast('اتشالت ميزانية الشهر');
+      save('مسح أرقام الشهر'); closeSheet(); render();
+      toast('اتشالت أرقام الشهر');
     });
   }
 
@@ -4835,7 +4902,13 @@ if ('serviceWorker' in navigator) {
     } else if (act === 'cats') {
       openCatsSheet();
     } else if (act === 'setBudget') {
-      openBudgetSheet();
+      openMonthSheet();
+    } else if (act === 'goMonth') {
+      ui.view = 'dues'; render(); window.scrollTo(0, 0);
+      setTimeout(function () {
+        var mc = document.getElementById('monthCard');
+        if (mc && mc.scrollIntoView) mc.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      }, 60);
     } else if (act === 'saveSession') {
       saveSession();
     } else if (act === 'backupExport') {
