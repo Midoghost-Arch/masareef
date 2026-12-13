@@ -1,9 +1,15 @@
 /* مصاريفي — service worker: يخلي التطبيق يفتح أوفلاين ويجيب أي تحديث جديد أول ما النت يبقى موجود */
-const CACHE = 'masareef-2026-12-13q';
+const CACHE = 'masareef-2026-12-13r';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './favicon-32.png'];
+const ROOT_PATHS = ['/masareef/', '/masareef/index.html'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  /* بنجهز الكاش، ولو ملف واحد فشل مش بنفشل التثبيت كله عشان النسخة الجديدة تشتغل */
+  e.waitUntil(
+    caches.open(CACHE)
+      .then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => { }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', e => {
@@ -14,24 +20,38 @@ self.addEventListener('activate', e => {
   );
 });
 
+/* نتأكد إن الرد بتاع التطبيق نفسه مش صفحة تانية قبل ما نخزنه كواجهة التطبيق */
+function looksLikeApp(res) {
+  if (!res || !res.ok) return Promise.resolve(false);
+  const ct = res.headers.get('content-type') || '';
+  if (ct.indexOf('text/html') < 0) return Promise.resolve(false);
+  return res.clone().text().then(t => t.indexOf('masareef.v1') > -1 || t.indexOf('id="lock"') > -1).catch(() => false);
+}
+
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return; /* أسعار الدهب والعملات تفضل من النت مباشرة */
-  if (url.pathname.indexOf('/hasba/') > -1) return; /* الحاسبة ليها service worker لوحدها — متتدخلش في كاش التطبيق */
+  if (url.pathname.indexOf('/hasba/') > -1) return; /* الحاسبة تطبيق تاني — متتدخلش في كاش التطبيق */
 
   /* صفحات: نجيب من النت الأول (عشان أي تحديث يوصل)، ولو مفيش نت نفتح من الكاش */
   if (req.mode === 'navigate') {
-    e.respondWith(
-      fetch(req, { cache: 'reload' })
-        .then(res => {
+    const isRoot = ROOT_PATHS.indexOf(url.pathname) > -1;
+    e.respondWith((async () => {
+      try {
+        const res = await fetch(req, { cache: 'reload' });
+        /* بنخزن الواجهة بس لو الطلب على جذر التطبيق والرد فعلاً هو التطبيق */
+        if (isRoot && await looksLikeApp(res)) {
           const copy = res.clone();
-          caches.open(CACHE).then(c => c.put('./index.html', copy));
-          return res;
-        })
-        .catch(() => caches.match('./index.html').then(hit => hit || caches.match('./')))
-    );
+          caches.open(CACHE).then(c => Promise.all([c.put('./index.html', copy.clone()), c.put('./', copy)])).catch(() => { });
+        }
+        return res;
+      } catch (err) {
+        const shell = (await caches.match('./')) || (await caches.match('./index.html'));
+        return shell || Response.error();
+      }
+    })());
     return;
   }
 
