@@ -101,6 +101,8 @@ input,select,textarea{font-family:inherit;font-size:16px;color:var(--ink)}
 .voice-wave i:nth-child(3){animation-delay:.3s}
 .voice-wave i:nth-child(4){animation-delay:.45s}
 @keyframes vw{0%,100%{height:10px}50%{height:34px}}
+.rec-thumb{display:flex;align-items:center;gap:8px}
+.rec-thumb img{width:64px;height:64px;border-radius:12px;object-fit:cover;border:1px solid var(--line)}
 .voice-heard{background:#f6f8f7;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:15px;font-weight:700;color:var(--ink);margin-bottom:12px;line-height:1.6}
 .btn-big{height:62px;border-radius:18px;font-size:16.5px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:var(--shadow)}
 .btn-in{background:var(--green);color:#fff;box-shadow:0 8px 18px rgba(0,168,107,.28)}
@@ -1946,6 +1948,37 @@ if ('serviceWorker' in navigator) {
       '</section>';
   }
 
+  /* ---------------- صورة الفاتورة (بتتحفظ مع الحركة على الجهاز) ---------------- */
+  function shrinkImage(file, cb) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var max = 900;
+          var w = img.width, h = img.height;
+          if (w > h && w > max) { h = Math.round(h * max / w); w = max; }
+          else if (h >= w && h > max) { w = Math.round(w * max / h); h = max; }
+          var c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          c.getContext('2d').drawImage(img, 0, 0, w, h);
+          cb(c.toDataURL('image/jpeg', 0.6));
+        } catch (e) { cb(''); }
+      };
+      img.onerror = function () { cb(''); };
+      img.src = String(reader.result || '');
+    };
+    reader.onerror = function () { cb(''); };
+    reader.readAsDataURL(file);
+  }
+
+  function openReceiptView(data) {
+    if (!data) return;
+    openSheet('<h3>صورة الفاتورة</h3>' +
+      '<img src="' + data + '" style="width:100%;border-radius:14px;border:1px solid var(--line)" alt="الفاتورة">' +
+      '<button class="btn-ghost" data-close="1" style="margin-top:12px">تمام</button>');
+  }
+
   /* ================= الإدخال بالصوت (بلوك مستقل — يتشال بسهولة) ================= */
   var AR_DIGITS = { '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9' };
   var AR_UNITS = { 'صفر': 0, 'واحد': 1, 'واحدة': 1, 'اتنين': 2, 'اثنين': 2, 'تنين': 2, 'تلاتة': 3, 'ثلاثة': 3, 'تلاته': 3, 'اربعة': 4, 'أربعة': 4, 'اربعه': 4, 'خمسة': 5, 'خمسه': 5, 'ستة': 6, 'سته': 6, 'سبعة': 7, 'سبعه': 7, 'تمانية': 8, 'ثمانية': 8, 'تمانيه': 8, 'تسعة': 9, 'تسعه': 9, 'عشرة': 10, 'عشره': 10, 'حداشر': 11, 'احدعشر': 11, 'اتناشر': 12, 'اثناشر': 12, 'تلتاشر': 13, 'اربعتاشر': 14, 'خمستاشر': 15, 'ستاشر': 16, 'سبعتاشر': 17, 'تمنتاشر': 18, 'تسعتاشر': 19, 'عشرين': 20, 'تلاتين': 30, 'ثلاثين': 30, 'اربعين': 40, 'خمسين': 50, 'ستين': 60, 'سبعين': 70, 'تمانين': 80, 'ثمانين': 80, 'تسعين': 90, 'الفين': 2000, 'ألفين': 2000, 'ميتين': 200, 'مئتين': 200, 'مليونين': 2000000 };
@@ -2203,7 +2236,7 @@ if ('serviceWorker' in navigator) {
       return '<div class="daygroup"><div class="dayhead"><span>' + fmtDay(day) + '</span><span class="num">' + (ui.hide ? '••••' : (dayNet > 0 ? '+' : '') + num(dayNet)) + '</span></div>' +
         groups[day].map(function (t) {
           var w = walletById(t.wallet);
-          var sub = [w ? w.name : 'بدون خزن', t.proj, t.note].filter(Boolean).join(' · ');
+          var sub = [w ? w.name : 'بدون خزن', t.proj, t.note].filter(Boolean).join(' · ') + (t.receipt ? ' · صورة' : '');
           return '<div class="tx">' +
             '<button class="tx-main" data-act="editTx" data-id="' + t.id + '">' +
               '<span class="ic ' + t.type + '">' + ICON[t.type] + '</span>' +
@@ -3012,7 +3045,8 @@ if ('serviceWorker' in navigator) {
       date: tx ? tx.date : todayISO(),
       amount: tx ? String(tx.amount) : '',
       note: tx ? (tx.note || '') : '',
-      proj: tx ? (tx.proj || '') : ''
+      proj: tx ? (tx.proj || '') : '',
+      receipt: tx ? (tx.receipt || '') : ''
     };
     var isEdit = !!tx;
     function ck() { return draft.type === 'in' ? 'income' : 'expense'; }
@@ -3027,6 +3061,37 @@ if ('serviceWorker' in navigator) {
         return '<button type="button" class="chip' + (c === draft.cat ? ' on' : '') + '" data-cat="' + esc(c) + '">' + esc(c) + '</button>';
       }).join('') + '<button type="button" class="chip add" data-catadd="1">+ فئة</button>';
     }
+    function receiptPrevHTML() {
+      if (!draft.receipt) return '<button type="button" class="btn-ghost" id="pickReceipt" style="height:46px">أضف صورة الفاتورة</button>';
+      return '<div class="rec-thumb"><img src="' + draft.receipt + '" alt="الفاتورة" id="recImg">' +
+        '<button type="button" class="btn-mini" id="pickReceipt" style="height:36px">تغيير</button>' +
+        '<button type="button" class="btn-mini" id="delReceipt" style="height:36px;color:var(--red);background:#fdeaea">شيل</button></div>';
+    }
+    function bindReceipt() {
+      var pick = document.getElementById('pickReceipt');
+      var inp = document.getElementById('fReceipt');
+      if (pick && inp) pick.addEventListener('click', function () { inp.value = ''; inp.click(); });
+      if (inp) inp.addEventListener('change', function () {
+        var f = inp.files && inp.files[0];
+        if (!f) return;
+        shrinkImage(f, function (data) {
+          if (!data) { toast('مقدرناش نقرأ الصورة'); return; }
+          draft.receipt = data;
+          var box = document.getElementById('receiptPrev');
+          if (box) { box.innerHTML = receiptPrevHTML(); bindReceipt(); }
+          toast('اتحطت صورة الفاتورة');
+        });
+      });
+      var img = document.getElementById('recImg');
+      if (img) img.addEventListener('click', function () { openReceiptView(draft.receipt); });
+      var del = document.getElementById('delReceipt');
+      if (del) del.addEventListener('click', function () {
+        draft.receipt = '';
+        var box = document.getElementById('receiptPrev');
+        if (box) { box.innerHTML = receiptPrevHTML(); bindReceipt(); }
+      });
+    }
+
     function projChips() {
       var names = allProjNames();
       return '<button type="button" class="chip' + (!draft.proj ? ' on' : '') + '" data-proj="">شخصي</button>' +
@@ -3056,6 +3121,10 @@ if ('serviceWorker' in navigator) {
       '<div class="field"><label>الموقع / المشروع (اختياري)</label><div class="chips" id="projWrap">' + projChips() + '</div></div>' +
       '<div class="field"><label>التاريخ</label><input id="fDate" type="date" value="' + draft.date + '"></div>' +
       '<div class="field"><label>ملاحظة (اختياري)</label><input id="fNote" type="text" placeholder="مثال: غدا مع الشغل" value="' + esc(draft.note) + '"></div>' +
+      '<div class="field"><label>صورة الفاتورة (اختياري)</label>' +
+        '<input id="fReceipt" type="file" accept="image/*" class="hidden">' +
+        '<div id="receiptPrev">' + receiptPrevHTML() + '</div>' +
+      '</div>' +
       '<button class="btn-primary" id="saveTx">' + (isEdit ? 'احفظ التعديل' : 'أضف الحركة') + '</button>' +
       (isEdit ? '<div class="btn-row"><button class="btn-danger" id="delTx">امسح الحركة</button></div>' : '')
     );
@@ -3069,6 +3138,7 @@ if ('serviceWorker' in navigator) {
     }, 60);
 
     var sheet = SHEET_HOST.querySelector('.sheet');
+    bindReceipt();
     var addW = document.getElementById('addWalFromTx');
     if (addW) addW.addEventListener('click', function () { openWalletSheet(null); });
     sheet.addEventListener('click', function (e) {
@@ -3159,12 +3229,12 @@ if ('serviceWorker' in navigator) {
       if (!draft.wallet) { toast('اختار خزنة'); return; }
       if (isEdit) {
         tx.type = draft.type; tx.cat = draft.cat; tx.wallet = draft.wallet;
-        tx.date = date; tx.amount = amt; tx.note = note; tx.proj = draft.proj || '';
+        tx.date = date; tx.amount = amt; tx.note = note; tx.proj = draft.proj || ''; tx.receipt = draft.receipt || '';
         toast('تم تعديل الحركة');
       } else {
         S.txs.push({
           id: uid(), type: draft.type, cat: draft.cat, wallet: draft.wallet,
-          date: date, amount: amt, note: note, proj: draft.proj || '', created: Date.now()
+          date: date, amount: amt, note: note, proj: draft.proj || '', receipt: draft.receipt || '', created: Date.now()
         });
         toast(draft.type === 'in' ? 'تم تسجيل الدخل' : 'تم تسجيل المصروف');
       }
