@@ -1,5 +1,5 @@
 /* مصاريفي — service worker: يخلي التطبيق يفتح أوفلاين ويجيب أي تحديث جديد أول ما النت يبقى موجود */
-const CACHE = 'masareef-2026-12-13p';
+const CACHE = 'masareef-2026-12-13q';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './favicon-32.png'];
 
 self.addEventListener('install', e => {
@@ -19,6 +19,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return; /* أسعار الدهب والعملات تفضل من النت مباشرة */
+  if (url.pathname.indexOf('/hasba/') > -1) return; /* الحاسبة ليها service worker لوحدها — متتدخلش في كاش التطبيق */
 
   /* صفحات: نجيب من النت الأول (عشان أي تحديث يوصل)، ولو مفيش نت نفتح من الكاش */
   if (req.mode === 'navigate') {
