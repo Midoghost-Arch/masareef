@@ -109,6 +109,19 @@ input,select,textarea{font-family:inherit;font-size:16px;color:var(--ink)}
 @keyframes vw{0%,100%{height:10px}50%{height:34px}}
 .rec-thumb{display:flex;align-items:center;gap:8px}
 .rec-thumb img{width:64px;height:64px;border-radius:12px;object-fit:cover;border:1px solid var(--line)}
+.ps{padding:12px 14px}
+.ps-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.ps-head b{font-size:15px;font-weight:800;color:var(--ink)}
+.ps-badge{font-size:11.5px;font-weight:700;border-radius:999px;padding:3px 8px}
+.ps-badge.ok{background:var(--green-l);color:var(--green-d)}
+.ps-badge.warn{background:#fdeaea;color:var(--red)}
+.ps-more{font-size:12.5px;font-weight:700;color:var(--green-d)}
+.ps-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.ps-c{background:#f7faf8;border:1px solid var(--line);border-radius:12px;padding:8px 4px;text-align:center;display:flex;flex-direction:column;gap:1px}
+.ps-c .k{font-size:11px;font-weight:700;color:var(--muted)}
+.ps-c b{font-size:14.5px;font-weight:800;color:var(--ink)}
+.ps-c .u{font-size:10px;color:var(--muted)}
+.ps-src{margin:8px 2px 0;font-size:11px;color:var(--muted);line-height:1.6}
 .ask-bot{display:flex;align-items:center;gap:10px;background:var(--green);color:#fff;border-radius:14px;padding:12px 14px;text-decoration:none;box-shadow:0 8px 18px rgba(0,168,107,.25);margin-bottom:12px}
 .ask-bot .ab-ic{width:34px;height:34px;border-radius:11px;background:rgba(255,255,255,.2);display:grid;place-items:center;flex:0 0 auto}
 .ask-bot .ab-ic svg{width:18px;height:18px}
@@ -805,6 +818,7 @@ if ('serviceWorker' in navigator) {
       closeSheet();
       render();
       fetchPrices(true);
+      loadEgPrices();
       toast('اتحدّث');
     } catch (e) {
       render();
@@ -1035,7 +1049,44 @@ if ('serviceWorker' in navigator) {
   }
 
   /* الأسعار الفعّالة: المحفوظ من آخر تحديث ناجح، وإلا الأسعار المبدئية المدمجة */
+  /* أسعار السوق المصري: بتتقرأ من prices.json في نفس الموقع، وبتتحدث يوميًا */
+  var EG = { data: null, loading: false };
+  try { var egSaved = LS && LS.getItem('masareef.eg'); if (egSaved) EG.data = JSON.parse(egSaved); } catch (e) { }
+  function egFresh() {
+    if (!EG.data || !EG.data.gold) return false;
+    return String(EG.data.date || '') === todayISO();
+  }
+  function egStamp() {
+    if (!EG.data) return '';
+    return 'سوق مصري · ' + (EG.data.source || '') + (EG.data.time ? ' · ' + EG.data.time : '');
+  }
+  function loadEgPrices(done) {
+    if (EG.loading) return;
+    EG.loading = true;
+    fetch('./prices.json?ts=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
+      .then(function (j) {
+        EG.data = (j && j.gold) ? j : null;
+        EG.loading = false;
+        try { if (EG.data && LS) LS.setItem('masareef.eg', JSON.stringify(EG.data)); } catch (e) { }
+        paintGoldLine(); paintPriceNumbers();
+        if (typeof render === 'function' && (ui.view === 'home' || ui.view === 'tools')) render();
+        if (done) done(true);
+      })
+      .catch(function () { EG.loading = false; if (done) done(false); });
+  }
+
   function goldData() {
+    if (EG.data && EG.data.gold && EG.data.gold.k21) {
+      var eg = EG.data.gold;
+      var fresh = egFresh();
+      return {
+        p24: Number(eg.k24) || 0, p21: Number(eg.k21) || 0, p18: Number(eg.k18) || 0,
+        usdEgp: (S.settings.fx && S.settings.fx.rates) ? (1 / (S.settings.fx.rates.USD || 1)) : 0,
+        at: fresh ? Date.now() : (Date.parse(EG.data.updated_at || '') || 0),
+        ok: fresh, builtin: false, eg: true, egDate: EG.data.date, egSource: EG.data.source
+      };
+    }
     var g = S.settings.goldAuto;
     if (g && g.p24) return { p24: g.p24, p21: g.p21, p18: g.p18, usdEgp: g.usdEgp, at: g.at, ok: g.ok !== false, builtin: false };
     return { p24: BASELINE.gold.p24, p21: BASELINE.gold.p21, p18: BASELINE.gold.p18, usdEgp: BASELINE.gold.usdEgp, at: BASELINE.at, ok: false, builtin: true };
@@ -1470,6 +1521,7 @@ if ('serviceWorker' in navigator) {
     if (uh2) uh2.classList.remove('hidden');
     document.getElementById('main').classList.remove('hidden');
     try { fetchGold(false, true); } catch (e) { /* أوفلاين: نحتفظ بآخر سعر */ }
+    try { loadEgPrices(); } catch (e) { }
   }
   function paintLock() {
     var sub = document.getElementById('lockSub');
@@ -1890,6 +1942,7 @@ if ('serviceWorker' in navigator) {
         '</div>' +
       '</section>' +
 
+      pricesStripHTML() +
       (function () {
         var ml = monthLeftInfo();
         var over = ml.left <= 0;
@@ -2867,14 +2920,42 @@ if ('serviceWorker' in navigator) {
     return '<div class="card-head" style="margin-bottom:6px"><h2 style="font-size:19px;color:var(--ink);font-weight:700">أسعار النهارده</h2><span class="spacer"></span><button class="chip-btn" data-act="refreshPrices">تحديث</button></div>' +
       '<p class="hint" id="priceStamp" style="margin:0 2px 4px">' + stampText() + '</p>' +
       '<p class="hint' + (pricesUnsure() ? '' : ' hidden') + '" id="priceUnsure" style="margin:0 2px 8px;color:var(--red)">غير مؤكد — دي آخر أسعار محفوظة.</p>' +
-      '<section class="card"><div class="card-head"><h2>الدهب (للجرام)</h2></div>' + goldRows +
-      '<p class="hint">سعر الصاغة تقديري = السعر العالمي × سعر الدولار + هامش ' + esc(String(S.settings.goldMargin != null ? S.settings.goldMargin : 1.8)) + '٪ (بيتظبط من الإعدادات).</p></section>' +
+      '<section class="card"><div class="card-head"><h2>الدهب في مصر (للجرام)</h2>' +
+        '<span class="spacer"></span><span class="c">' + (egFresh() ? 'اليوم' : 'غير مؤكد') + '</span></div>' + goldRows +
+      '<p class="hint" style="margin-bottom:0">' + (EG.data && EG.data.source ? 'المصدر: ' + esc(EG.data.source) + (EG.data.time ? ' · ' + esc(EG.data.time) : '') + (EG.data.date ? ' · ' + esc(fmtDay(EG.data.date)) : '') : 'مفيش سعر سوق مصري متاح دلوقتي.') +
+        (egFresh() ? '' : '<br><b style="color:var(--red)">غير مؤكد</b> — الرقم ده مش من النهارده.') +
+      '</p></section>' +
+      '<p class="hint">التقدير العالمي (مش سعر السوق المصري): السعر العالمي × الدولار + هامش ' + esc(String(S.settings.goldMargin != null ? S.settings.goldMargin : 1.8)) + '٪ — بيتظبط من الإعدادات.</p>' +
       '<section class="card"><div class="card-head"><h2>العملات</h2></div>' + fxRows + '</section>' +
       '<section class="card"><div class="card-head"><h2>سعر الدهب بتاعك (اختياري)</h2></div>' +
         '<p class="hint" style="margin-top:0">لو الصايغ عندك بيبيع بسعر مختلف، اكتب سعر جرام عيار ٢١ وهيتحسب بيه الدهب عندك بس. سيبه فاضي عشان يمشي أوتوماتيك.</p>' +
         '<div class="inline-add" style="margin-top:8px"><input id="ownGold" type="text" inputmode="decimal" placeholder="أوتوماتيك" value="' + esc(S.settings.ownGold ? String(S.settings.ownGold) : '') + '"><button class="btn-mini" data-act="saveOwnGold" style="background:var(--green);color:#fff">حفظ</button></div></section>' +
       '<p class="hint' + (S.settings.netBlocked ? '' : ' hidden') + '" id="priceNetNote" style="margin:0 2px 10px">التحديث المباشر مش شغال من اللينك المفتوح (المتصفح بيمنع النت جوه الصفحة دي). نزّل الملف وافتحه من تليفونك وهيجيب الأسعار لوحده.</p>' +
       '<p class="hint">الأرقام دي بتتحفظ على جهازك، فبتفضل ظاهرة حتى لو النت قطع. كروت «معايا» و«تحت البلاطة» بتتحسب بالأسعار دي، والأرقام اللي متسجلة نفسها مش بتتغير. الأسعار استرشادية.</p>';
+  }
+
+  function pricesStripHTML() {
+    var g = goldData(), f = fxData();
+    var fresh = egFresh();
+    var usd = (f.rates && f.rates.USD) ? f.rates.USD : 0;
+    function cell(k, v, u) {
+      return '<div class="ps-c"><span class="k">' + k + '</span><b class="num">' + v + '</b><span class="u">' + u + '</span></div>';
+    }
+    return '<section class="card ps" data-act="goPrices">' +
+      '<div class="ps-head"><b>أسعار النهارده</b>' +
+        (fresh
+          ? '<span class="ps-badge ok">اليوم · ' + esc(EG.data.time || '') + '</span>'
+          : '<span class="ps-badge warn">غير مؤكد' + (EG.data && EG.data.date ? ' · ' + esc(fmtDay(EG.data.date)) : '') + '</span>') +
+        '<span class="spacer"></span><span class="ps-more">التفاصيل ›</span></div>' +
+      '<div class="ps-row">' +
+        cell('عيار ٢١', (EG.data && g.p21) ? num(g.p21) : '—', 'ج.م / جرام') +
+        cell('عيار ٢٤', (EG.data && g.p24) ? num(g.p24) : '—', 'ج.م / جرام') +
+        cell('عيار ١٨', (EG.data && g.p18) ? num(g.p18) : '—', 'ج.م / جرام') +
+        cell('الدولار', usd ? num(usd) : '—', 'ج.م') +
+      '</div>' +
+      '<p class="ps-src">' + (EG.data && EG.data.source ? esc('الدهب: ' + EG.data.source + (EG.data.time ? ' · ' + EG.data.time : '')) : 'مفيش سعر سوق مصري متاح دلوقتي — التقدير العالمي في «الأسعار».') +
+        ' · الدولار: er-api.com' + (f.at ? ' · ' + arTime(f.at) : '') + '</p>' +
+      '</section>';
   }
 
   function countTabHTML() {
@@ -4294,6 +4375,7 @@ if ('serviceWorker' in navigator) {
       tTab = el.dataset.tab; render(); window.scrollTo(0, 0);
     } else if (act === 'refreshPrices') {
       fetchPrices(true);
+      loadEgPrices();
     } else if (act === 'denPlus' || act === 'denMinus') {
       var d = Number(el.dataset.d) || 0;
       var q = Number(denCount[d]) || 0;
@@ -4423,6 +4505,9 @@ if ('serviceWorker' in navigator) {
     } else if (act === 'toggleHide') {
       ui.hide = !ui.hide;
       render();
+    } else if (act === 'goPrices') {
+      if (ui.view !== 'tools') navPush();
+      ui.view = 'tools'; tTab = 'prices'; render(); window.scrollTo(0, 0);
     } else if (act === 'goTools') {
       if (ui.view !== 'settings') navPush();
       ui.view = 'settings'; render(); window.scrollTo(0, 0);
