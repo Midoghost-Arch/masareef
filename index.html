@@ -95,12 +95,10 @@ input,select,textarea{font-family:inherit;font-size:16px;color:var(--ink)}
 .top-actions .icon-btn{width:38px;height:38px;border-radius:12px}
 .top-actions .icon-btn svg{width:19px;height:19px}
 .page-head .icon-btn.mic{background:var(--green);color:#fff;box-shadow:0 6px 14px rgba(0,168,107,.25)}
-#voiceFab{display:none;position:fixed;bottom:calc(150px + env(safe-area-inset-bottom));inset-inline-start:12px;width:54px;height:54px;border-radius:50%;background:var(--green);color:#fff;border:0;place-items:center;box-shadow:0 10px 22px rgba(0,168,107,.34);z-index:96}
-#voiceFab svg{width:25px;height:25px}
-#voiceFab:active{transform:scale(.96)}
-body.voice-float #voiceFab{display:grid}
-body.voice-float #undoHost{padding-inline-start:66px}
-body.embedded #voiceFab{bottom:calc(140px + env(safe-area-inset-bottom))}
+.mic-top{width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.35);display:grid;place-items:center;margin-inline-start:auto;flex:0 0 auto}
+.mic-top svg{width:22px;height:22px}
+.mic-top:active{transform:scale(.96)}
+.page-head .mic-top{background:var(--green);color:#fff;border-color:var(--green);box-shadow:0 6px 14px rgba(0,168,107,.25)}
 .voice-wave{display:flex;align-items:center;justify-content:center;gap:5px;height:44px}
 .voice-wave i{width:6px;border-radius:3px;background:var(--green);animation:vw .9s ease-in-out infinite}
 .voice-wave i:nth-child(2){animation-delay:.15s}
@@ -422,7 +420,7 @@ input.f.search,select.f{background:var(--card);border:1px solid var(--line);bord
 .seg.seg3 button{height:42px;font-size:13px}
 /* البصمة أولاً: نخفي لوحة الأرقام لحد ما البصمة تفشل */
 #lock.bio-wait #pad,#lock.bio-wait .lock-forgot{display:none}
-@media print{#topbar,#tabbar,#undoHost,#voiceFab,.page-head .icon-btn.mic,.btn-primary,.btn-ghost,.btn-mini,.chip-btn,.quick-row,.big-actions,.repeat-btn,.filters,#txSearch{display:none!important}#view{padding:0}body{background:#fff}}
+@media print{#topbar,#tabbar,#undoHost,.mic-top,.btn-primary,.btn-ghost,.btn-mini,.chip-btn,.quick-row,.big-actions,.repeat-btn,.filters,#txSearch{display:none!important}#view{padding:0}body{background:#fff}}
 
 /* زرار التراجع */
 #undoHost{position:fixed;inset-inline:0;bottom:calc(158px + env(safe-area-inset-bottom));display:flex;justify-content:center;z-index:95;pointer-events:none}
@@ -620,9 +618,6 @@ if ('serviceWorker' in navigator) {
   </div>
 
   <div id="undoHost"></div>
-  <button id="voiceFab" data-act="voiceStart" aria-label="سجّل بالصوت" title="سجّل بالصوت">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
-  </button>
   <div id="sheetHost"></div>
   <input id="importAny" type="file" accept="application/json,.json" class="hidden">
   <div class="toast hidden" id="toast"><span></span></div>
@@ -1621,6 +1616,13 @@ if ('serviceWorker' in navigator) {
     if (ui.slide > 0 && sw.clientWidth) sw.scrollLeft = ui.slide * sw.clientWidth * -1;
   }
 
+  function voiceTopBtn() {
+    return '<button class="mic-top" data-act="voiceStart" aria-label="سجّل بالصوت" title="سجّل بالصوت">' + ICON.mic + '</button>';
+  }
+  function topRowHTML() {
+    return '<div class="toprow" style="padding-top:0">' + monthPicker() + voiceTopBtn() + '</div>';
+  }
+
   function monthPicker() {
     return '<div class="month-pick">' +
       '<button data-act="month" data-d="-1" aria-label="الشهر السابق">' + ICON.chevL + '</button>' +
@@ -1827,7 +1829,7 @@ if ('serviceWorker' in navigator) {
     var z = zakatInfo();
 
     return brandBar() +
-      '<div class="toprow" style="padding-top:0">' + monthPicker() + '</div>' +
+      topRowHTML() +
       storageWarn() +
 
       '<div class="swipe" id="swipe">' +
@@ -2074,47 +2076,95 @@ if ('serviceWorker' in navigator) {
     return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   }
 
+  function voiceFail(title, hint) {
+    openSheet('<h3>الصوت</h3>' +
+      '<p class="hint" style="margin-top:0;font-size:15px;color:var(--red);font-weight:700">' + esc(title) + '</p>' +
+      (hint ? '<p class="hint" style="font-size:13.5px;line-height:1.8">' + esc(hint) + '</p>' : '') +
+      '<div class="btn-row" style="margin-top:12px">' +
+        '<button class="btn-ghost" id="voiceRetry2">جرّب تاني</button>' +
+        '<button class="btn-ghost" id="voiceManual2">سجّلها بإيدي</button>' +
+      '</div>');
+    var r = document.getElementById('voiceRetry2');
+    if (r) r.addEventListener('click', function () { closeSheet(); setTimeout(voiceStart, 250); });
+    var m = document.getElementById('voiceManual2');
+    if (m) m.addEventListener('click', function () { closeSheet(); setTimeout(function () { openTxSheet('out'); }, 250); });
+  }
+
+  function voiceErrMsg(m) {
+    if (m === 'not-allowed' || m === 'service-not-allowed') return ['المايك مقفول', 'المتصفح مش سامح للتطبيق يستخدم المايك. دوس على أيقونة القفل جنب اللينك ← المايك ← سماح، وبعدين جرّب تاني.'];
+    if (m === 'audio-capture') return ['مفيش مايك متاح', 'المتصفح مش لاقي مايك على الجهاز. جرّب مايك تاني أو سجّلها بإيدك.'];
+    if (m === 'network') return ['الصوت محتاج نت', 'خدمة التعرف على الكلام محتاجة اتصال. وصّل النت وجرّب تاني.'];
+    if (m === 'no-speech') return ['مسمعتش كلام', 'جرّب تقول الجملة تاني قريب من المايك.'];
+    if (m === 'aborted') return ['التسجيل اتلغى', 'جرّب تاني.'];
+    if (m === 'language-not-supported') return ['العربي مش مدعوم على المتصفح ده', 'جرّب من كروم، أو سجّلها بإيدك.'];
+    return ['الصوت مش شغال دلوقتي', 'الخطأ: ' + (m || 'مش معروف') + ' — جرّب تاني أو سجّلها بإيدك.'];
+  }
+
   function voiceStart() {
-    if (!voiceSupported()) { toast('المتصفح ده مش بيدعم الإدخال بالصوت'); return; }
     if (voiceBusy) return;
-    if (navigator.onLine === false) { toast('الإدخال بالصوت محتاج نت لحظة التسجيل'); return; }
+    if (!voiceSupported()) { voiceFail('المتصفح ده مش بيدعم الإدخال بالصوت', 'افتح التطبيق من كروم على أندرويد أو سفاري على آيفون، أو سجّلها بإيدك.'); return; }
+    if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.protocol !== 'file:') { voiceFail('الصوت محتاج اتصال آمن', 'افتح اللينك من كروم على https.'); return; }
+    if (navigator.onLine === false) { voiceFail('الإدخال بالصوت محتاج نت لحظة التسجيل', 'وصّل النت وجرّب تاني، أو سجّلها بإيدك.'); return; }
     var R = window.SpeechRecognition || window.webkitSpeechRecognition;
-    var rec = new R();
+    var rec;
+    try { rec = new R(); } catch (e) { voiceFail('مقدرناش نبدأ التسجيل', String((e && e.message) || e)); return; }
     rec.lang = 'ar-EG';
     rec.interimResults = false;
     rec.maxAlternatives = 3;
     rec.continuous = false;
     voiceRec = rec;
     voiceBusy = true;
+
     openSheet('<h3>اتكلم دلوقتي</h3>' +
-      '<p class="hint" style="margin-top:0;font-size:14px">مثال: «الحساب الشخصي بتاع البنك الأهلي دخل فيه ١٠,٠٠٠ جنيه» أو «شيل من كاش ٣٠٠ جنيه أكل».</p>' +
+      '<p class="hint" style="margin-top:0;font-size:14px">مثال: «الحساب الشخصي بتاع البنك الأهلي دخل فيه ١٠,٠٠٠ جنيه» أو «حول ٥٠٠ من كاش إلى البنك الأهلي».</p>' +
       '<div class="voice-wave"><i></i><i></i><i></i><i></i></div>' +
-      '<p class="hint" id="voiceMsg" style="text-align:center">بسمع… اتكلم عادي</p>' +
+      '<p class="hint" id="voiceState" style="text-align:center">بستنى إذن المايك…</p>' +
       '<button class="btn-ghost" id="voiceCancel" style="margin-top:10px">إلغاء</button>');
-    document.getElementById('voiceCancel').addEventListener('click', function () {
+
+    var done = false;
+    function state(t) { var el = document.getElementById('voiceState'); if (el) el.textContent = t; }
+    function finish() { done = true; clearTimeout(guard); voiceBusy = false; }
+    var guard = setTimeout(function () {
+      if (done) return;
       try { rec.abort(); } catch (e) { }
-      voiceBusy = false;
+      finish();
+      voiceFail('مفيش صوت وصل', 'استنيت ١٢ ثانية ومسمعتش حاجة. جرّب تاني وقول الجملة قريب من المايك.');
+    }, 12000);
+
+    var cancelBtn = document.getElementById('voiceCancel');
+    if (cancelBtn) cancelBtn.addEventListener('click', function () {
+      try { rec.abort(); } catch (e) { }
+      finish();
       closeSheet();
     });
+
+    rec.onstart = function () { state('بسمع… اتكلم عادي'); };
+    rec.onspeechstart = function () { state('سامعك… كمّل'); };
+    rec.onspeechend = function () { state('خلاص؟ بفهم اللي قلته…'); };
     rec.onresult = function (e) {
+      if (done) return;
       var alts = [];
       try {
         var res = e.results[0];
         for (var i = 0; i < res.length; i++) alts.push(res[i].transcript);
       } catch (err) { }
-      voiceBusy = false;
-      if (!alts.length) { toast('مسمعتش حاجة — جرّب تاني'); closeSheet(); return; }
+      finish();
+      if (!alts.length) { voiceFail('مسمعتش كلام واضح', 'جرّب تقول الجملة تاني.'); return; }
       voiceReview(parseCommand(alts[0]), alts[0]);
     };
     rec.onerror = function (ev) {
-      voiceBusy = false;
-      var m = ev && ev.error;
-      var msg = m === 'not-allowed' ? 'محتاج إذن المايك من المتصفح' : m === 'no-speech' ? 'مسمعتش كلام — جرّب تاني' : m === 'network' ? 'الصوت محتاج نت — جرّب تاني' : 'الصوت مش شغال دلوقتي';
-      toast(msg);
-      closeSheet();
+      if (done) return;
+      var m = (ev && ev.error) || '';
+      finish();
+      var msg = voiceErrMsg(m);
+      voiceFail(msg[0], msg[1]);
     };
-    rec.onend = function () { voiceBusy = false; };
-    try { rec.start(); } catch (e) { voiceBusy = false; toast('مقدرناش نبدأ التسجيل'); closeSheet(); }
+    rec.onend = function () {
+      if (done) return;
+      finish();
+      voiceFail('التسجيل خلص من غير نتيجة', 'المتصفح وقف التسجيل قبل ما يوصلني كلام. جرّب تاني.');
+    };
+    try { rec.start(); } catch (e) { finish(); voiceFail('مقدرناش نبدأ التسجيل', String((e && e.message) || e)); }
   }
 
   /* ---------- طبقة الأوامر: «فهمت كده» + تنفيذ ---------- */
@@ -2214,7 +2264,7 @@ if ('serviceWorker' in navigator) {
     }
     if (/(التزام|قسط|فاتوره|اشتراك|ايجار|جمعيه)/.test(s) && amount > 0) {
       var nm = voiceName(text, ['اسمه', 'اسمها', 'باسم', 'اسم']);
-      if (!nm) nm = voiceNorm(text).replace(/(اضف|ضيف|حط|سجل|اعمل|التزام|قسط|فاتوره|اشتراك|جديد|جديده|بمبلغ|مبلغ|جنيه|بكره|بكرا|غدا|النهارده|اليوم|بعد|يوم|ايام|الشهر|الجاي|القادم|علي|على|في)/g, ' ').replace(/[0-9]+(?:\.[0-9]+)?/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (!nm) nm = voiceNorm(text).replace(/(اضف|ضيف|حط|سجل|اعمل|التزام|قسط|فاتوره|اشتراك|جديد|جديده|بمبلغ|مبلغ|جنيه)/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
       return { kind: 'commit', name: nm, amount: amount, due: parseDue(text), raw: text };
     }
 
@@ -2385,7 +2435,6 @@ if ('serviceWorker' in navigator) {
     });
   }
   /* خطّاف للاختبار بس */
-  document.body.classList.add(VOICE_BTN === 'header' ? 'voice-header' : 'voice-float');
   window.__masareefVoice = parseVoice;
   window.__masareefCommand = parseCommand;
   window.__masareefVoiceReview = voiceReview;
@@ -2497,7 +2546,7 @@ if ('serviceWorker' in navigator) {
     }).join('') : '<div class="empty"><b>مفيش عمليات في الشهر ده.</b>جرّب تغيّر الفلتر أو ضيف حركة جديدة.</div>';
 
     return brandBar() +
-      '<div class="toprow" style="padding-top:0">' + monthPicker() + '</div>' +
+      topRowHTML() +
       '<div class="page-head"><h1>العمليات</h1><span class="spacer"></span>' +
         '<button class="chip-btn" data-act="exportCsv">تصدير CSV</button>' +
         '<button class="pill-btn" data-act="addTx" data-type="out">+ حركة</button>' +
@@ -2593,7 +2642,7 @@ if ('serviceWorker' in navigator) {
     }).join('') : '<p class="hint">مفيش سلف متسجلة بإيدك.</p>';
 
     return brandBar() +
-      '<div class="toprow" style="padding-top:0">' + monthPicker() + '</div>' +
+      topRowHTML() +
       '<div class="page-head"><h1>التزامات</h1><span class="spacer"></span>' +
         '<button class="pill-btn" data-act="addRecur" data-kind="out">+ التزام جديد</button>' +
       '</div>' +
@@ -2738,7 +2787,7 @@ if ('serviceWorker' in navigator) {
   function settingsHTML() {
     var tabs = [['money', 'الفلوس'], ['account', 'حسابي'], ['alerts', 'بلاطة والتنبيهات']];
     return '<div class="page-head"><button class="icon-btn" data-act="goHome" aria-label="رجوع">' + ICON.chevL + '</button><h1>الإعدادات</h1><span class="spacer"></span>' +
-      voiceHeaderBtn() + '</div>' +
+      voiceTopBtn() + '</div>' +
       '<div class="seg3">' + tabs.map(function (t) {
         return '<button class="' + (setTab === t[0] ? 'on' : '') + '" data-act="setTab" data-tab="' + t[0] + '">' + t[1] + '</button>';
       }).join('') + '</div>' +
@@ -2919,7 +2968,7 @@ if ('serviceWorker' in navigator) {
     var tabs = [['prices', 'الأسعار'], ['count', 'عدّ الفلوس'], ['convert', 'حِوّل'], ['calc', 'آلة حاسبة']];
     var body = tTab === 'prices' ? pricesTabHTML() : tTab === 'count' ? countTabHTML() : tTab === 'convert' ? convertTabHTML() : calcTabHTML();
     return brandBar() +
-      '<div class="toprow" style="padding-top:0">' + monthPicker() + '</div>' +
+      topRowHTML() +
       '<div class="page-head" style="margin-top:14px"><h1>أدوات</h1></div>' +
       '<div class="tools-t">' + tabs.map(function (t) {
         return '<button class="' + (tTab === t[0] ? 'on' : '') + '" data-act="toolsTab" data-tab="' + t[0] + '">' + t[1] + '</button>';
@@ -3079,6 +3128,7 @@ if ('serviceWorker' in navigator) {
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 2px 2px">' +
         '<h2 class="rpt-h" style="margin:0">تقرير ' + fmtMonth(m) + (closed ? ' <span class="tag">مقفول</span>' : '') + '</h2>' +
         '<input type="month" id="fm" data-filter="month" value="' + esc(m) + '" style="width:auto;font-family:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:#fff">' +
+        voiceTopBtn() +
       '</div>' +
 
       '<h2 class="rpt-h">الشركات</h2>' +
@@ -4148,6 +4198,15 @@ if ('serviceWorker' in navigator) {
     if (t && t.tagName === 'INPUT' && t.type !== 'date' && t.type !== 'file') {
       try { t.select(); } catch (err) { /* ignore */ }
     }
+  });
+
+  /* زرار الصوت بيربط نفسه بنفسه: موزّع الضغطات مربوط بـ#view بس */
+  document.addEventListener('click', function (e) {
+    var v = e.target.closest('[data-act="voiceStart"]');
+    if (!v) return;
+    if (v.closest('#view')) return;
+    e.preventDefault();
+    voiceStart();
   });
 
   var undoHost = document.getElementById('undoHost');
