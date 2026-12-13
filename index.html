@@ -91,10 +91,16 @@ input,select,textarea{font-family:inherit;font-size:16px;color:var(--ink)}
 .hero-split .v{font-size:16px;font-weight:700}
 
 .big-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.big-actions.with-mic{grid-template-columns:1fr 1fr 54px}
-.btn-mic{height:62px;border-radius:18px;background:#fff;color:var(--green-d);border:1px solid var(--line);display:grid;place-items:center;box-shadow:var(--shadow)}
-.btn-mic svg{width:24px;height:24px}
-.btn-mic.on{background:var(--red);color:#fff;border-color:var(--red)}
+.top-actions{gap:6px}
+.top-actions .icon-btn{width:38px;height:38px;border-radius:12px}
+.top-actions .icon-btn svg{width:19px;height:19px}
+.page-head .icon-btn.mic{background:var(--green);color:#fff;box-shadow:0 6px 14px rgba(0,168,107,.25)}
+#voiceFab{display:none;position:fixed;bottom:calc(150px + env(safe-area-inset-bottom));inset-inline-start:12px;width:54px;height:54px;border-radius:50%;background:var(--green);color:#fff;border:0;place-items:center;box-shadow:0 10px 22px rgba(0,168,107,.34);z-index:96}
+#voiceFab svg{width:25px;height:25px}
+#voiceFab:active{transform:scale(.96)}
+body.voice-float #voiceFab{display:grid}
+body.voice-float #undoHost{padding-inline-start:66px}
+body.embedded #voiceFab{bottom:calc(140px + env(safe-area-inset-bottom))}
 .voice-wave{display:flex;align-items:center;justify-content:center;gap:5px;height:44px}
 .voice-wave i{width:6px;border-radius:3px;background:var(--green);animation:vw .9s ease-in-out infinite}
 .voice-wave i:nth-child(2){animation-delay:.15s}
@@ -416,7 +422,7 @@ input.f.search,select.f{background:var(--card);border:1px solid var(--line);bord
 .seg.seg3 button{height:42px;font-size:13px}
 /* البصمة أولاً: نخفي لوحة الأرقام لحد ما البصمة تفشل */
 #lock.bio-wait #pad,#lock.bio-wait .lock-forgot{display:none}
-@media print{#topbar,#tabbar,#undoHost,.btn-primary,.btn-ghost,.btn-mini,.chip-btn,.quick-row,.big-actions,.repeat-btn,.filters,#txSearch{display:none!important}#view{padding:0}body{background:#fff}}
+@media print{#topbar,#tabbar,#undoHost,#voiceFab,.page-head .icon-btn.mic,.btn-primary,.btn-ghost,.btn-mini,.chip-btn,.quick-row,.big-actions,.repeat-btn,.filters,#txSearch{display:none!important}#view{padding:0}body{background:#fff}}
 
 /* زرار التراجع */
 #undoHost{position:fixed;inset-inline:0;bottom:calc(158px + env(safe-area-inset-bottom));display:flex;justify-content:center;z-index:95;pointer-events:none}
@@ -614,6 +620,9 @@ if ('serviceWorker' in navigator) {
   </div>
 
   <div id="undoHost"></div>
+  <button id="voiceFab" data-act="voiceStart" aria-label="سجّل بالصوت" title="سجّل بالصوت">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+  </button>
   <div id="sheetHost"></div>
   <input id="importAny" type="file" accept="application/json,.json" class="hidden">
   <div class="toast hidden" id="toast"><span></span></div>
@@ -1167,6 +1176,7 @@ if ('serviceWorker' in navigator) {
     refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>',
     key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="12" r="3.4"/><path d="M11.4 12H21"/><path d="M17.5 12v3.5"/><path d="M20 12v2.5"/></svg>',
     help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.5 2.2c-.8.4-1.1 1-1.1 1.8"/><circle cx="12" cy="17" r=".7" fill="currentColor" stroke="none"/></svg>',
+    mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>',
     dl: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>',
     trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6 7l1 13h10l1-13"/></svg>',
     gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 7.5 19l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3 13.6H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9.4a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>'
@@ -1664,6 +1674,7 @@ if ('serviceWorker' in navigator) {
           '<button class="icon-btn" data-act="lockApp" aria-label="قفل">' + ICON.lock + '</button>' +
           '<button class="icon-btn" data-act="toggleHide" aria-label="إخفاء الأرقام">' + (ui.hide ? ICON.eyeOff : ICON.eye) + '</button>' +
           '<button class="icon-btn" data-act="goTools" aria-label="إعدادات">' + ICON.gear + '</button>' +
+          voiceHeaderBtn() +
         '</div>' +
       '</div>';
   }
@@ -1845,12 +1856,9 @@ if ('serviceWorker' in navigator) {
       '</div>' +
       '<div class="dots3" id="slideDots"><i class="' + (ui.slide === 0 ? 'on' : '') + '"></i><i class="' + (ui.slide === 1 ? 'on' : '') + '"></i><i class="' + (ui.slide === 2 ? 'on' : '') + '"></i></div>' +
 
-      '<div class="big-actions with-mic">' +
+      '<div class="big-actions">' +
         '<button class="btn-big btn-in" data-act="addTx" data-type="in">+ فلوس دخلت</button>' +
         '<button class="btn-big btn-out" data-act="addTx" data-type="out">− فلوس طلعت</button>' +
-        '<button class="btn-mic" data-act="voiceStart" aria-label="سجّل بالصوت">' +
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>' +
-        '</button>' +
       '</div>' +
       repeatBtnHTML() +
       undoFixedHTML() +
@@ -1980,6 +1988,12 @@ if ('serviceWorker' in navigator) {
   }
 
   /* ================= الإدخال بالصوت (بلوك مستقل — يتشال بسهولة) ================= */
+  /* مكان زرار الصوت: 'float' = زرار عائم واحد لكل الشاشات · 'header' = زرار في هيدر كل صفحة */
+  var VOICE_BTN = 'float';
+  function voiceHeaderBtn() {
+    if (VOICE_BTN !== 'header') return '';
+    return '<button class="icon-btn mic" data-act="voiceStart" aria-label="سجّل بالصوت" title="سجّل بالصوت">' + ICON.mic + '</button>';
+  }
   var AR_DIGITS = { '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9' };
   var AR_UNITS = { 'صفر': 0, 'واحد': 1, 'واحدة': 1, 'اتنين': 2, 'اثنين': 2, 'تنين': 2, 'تلاتة': 3, 'ثلاثة': 3, 'تلاته': 3, 'اربعة': 4, 'أربعة': 4, 'اربعه': 4, 'خمسة': 5, 'خمسه': 5, 'ستة': 6, 'سته': 6, 'سبعة': 7, 'سبعه': 7, 'تمانية': 8, 'ثمانية': 8, 'تمانيه': 8, 'تسعة': 9, 'تسعه': 9, 'عشرة': 10, 'عشره': 10, 'حداشر': 11, 'احدعشر': 11, 'اتناشر': 12, 'اثناشر': 12, 'تلتاشر': 13, 'اربعتاشر': 14, 'خمستاشر': 15, 'ستاشر': 16, 'سبعتاشر': 17, 'تمنتاشر': 18, 'تسعتاشر': 19, 'عشرين': 20, 'تلاتين': 30, 'ثلاثين': 30, 'اربعين': 40, 'خمسين': 50, 'ستين': 60, 'سبعين': 70, 'تمانين': 80, 'ثمانين': 80, 'تسعين': 90, 'الفين': 2000, 'ألفين': 2000, 'ميتين': 200, 'مئتين': 200, 'مليونين': 2000000 };
   var AR_SCALE = { 'مية': 100, 'مائة': 100, 'ميه': 100, 'مايه': 100, 'الف': 1000, 'ألف': 1000, 'الاف': 1000, 'آلاف': 1000, 'مليون': 1000000, 'مليونه': 1000000 };
@@ -2090,7 +2104,7 @@ if ('serviceWorker' in navigator) {
       } catch (err) { }
       voiceBusy = false;
       if (!alts.length) { toast('مسمعتش حاجة — جرّب تاني'); closeSheet(); return; }
-      voiceReview(parseVoice(alts[0]), alts[0]);
+      voiceReview(parseCommand(alts[0]), alts[0]);
     };
     rec.onerror = function (ev) {
       voiceBusy = false;
@@ -2103,45 +2117,277 @@ if ('serviceWorker' in navigator) {
     try { rec.start(); } catch (e) { voiceBusy = false; toast('مقدرناش نبدأ التسجيل'); closeSheet(); }
   }
 
-  function voiceReview(p, heard) {
-    var w = p.wallet;
+  /* ---------- طبقة الأوامر: «فهمت كده» + تنفيذ ---------- */
+  var PAGE_WORDS = [
+    { re: /(الرئيسيه|الرئيسية|الرئيسه|الهوم|home)/, view: 'home', label: 'الرئيسية' },
+    { re: /(العمليات|عمليات|المعاملات|الحركات)/, view: 'txs', label: 'العمليات' },
+    { re: /(الالتزامات|التزامات|المستحقات|الاقساط)/, view: 'dues', label: 'الالتزامات' },
+    { re: /(التقرير|تقارير|الاحصائيات|الاحصاءات)/, view: 'report', label: 'التقرير' },
+    { re: /(الادوات|ادوات)/, view: 'tools', label: 'أدوات' },
+    { re: /(الاعدادات|اعدادات)/, view: 'settings', label: 'الإعدادات' }
+  ];
+
+  function voiceName(text, keys) {
+    var s = voiceNorm(text);
+    for (var i = 0; i < keys.length; i++) {
+      var idx = s.indexOf(keys[i]);
+      if (idx > -1) {
+        var rest = s.slice(idx + keys[i].length).trim();
+        rest = rest.replace(/^(اللي|بتاع)\s+/, '');
+        var STOP = { 'فيها': 1, 'فيه': 1, 'بمبلغ': 1, 'مبلغ': 1, 'برصيد': 1, 'رصيد': 1, 'من': 1, 'علي': 1, 'الي': 1, 'ب': 1, 'و': 1, 'دلوقتي': 1, 'حاليا': 1, 'احط': 1, 'حط': 1, 'سجل': 1, 'ضيف': 1, 'اعمل': 1, 'واحط': 1, 'وحط': 1 };
+        var toks = rest.split(/\s+/), keep = [];
+        for (var k = 0; k < toks.length; k++) {
+          var tk = toks[k];
+          var bare = tk.replace(/^و/, '');
+          if (STOP[tk] || (bare !== tk && STOP[bare])) break;
+          keep.push(tk);
+        }
+        return keep.join(' ').trim();
+      }
+    }
+    return '';
+  }
+
+  /* كل الخزن اللي اتذكرت في الجملة بالترتيب */
+  function walletsInOrder(text) {
+    var s = voiceNorm(text), hits = [];
+    (S.wallets || []).forEach(function (w) {
+      var name = voiceNorm(w.name);
+      var idx = name ? s.indexOf(name) : -1;
+      if (idx < 0) {
+        var toks = name.split(/[^ء-يa-z0-9]+/).filter(function (t) { return t.length >= 3; });
+        for (var i = 0; i < toks.length; i++) {
+          var j = s.indexOf(toks[i]);
+          if (j > -1) { idx = j; break; }
+        }
+      }
+      if (idx > -1) hits.push({ w: w, idx: idx });
+    });
+    hits.sort(function (a, b) { return a.idx - b.idx; });
+    return hits.map(function (h) { return h.w; });
+  }
+
+  function parseDue(text) {
+    var s = voiceNorm(text);
+    if (/(النهارده|اليوم)/.test(s)) return todayISO();
+    if (/(بكره|بكرا|غدا)/.test(s)) return addDaysISO(todayISO(), 1);
+    var m = s.match(/بعد\s+(\d+|[ء-ي]+)\s+(يوم|ايام)/);
+    if (m) {
+      var n = /^\d+$/.test(m[1]) ? Number(m[1]) : voiceNumber(m[1]);
+      return addDaysISO(todayISO(), n || 0);
+    }
+    if (/(الشهر الجاي|الشهر القادم)/.test(s)) return addDaysISO(todayISO(), 30);
+    var d = s.match(/يوم\s+(\d+)/);
+    if (d) {
+      var day = Math.max(1, Math.min(28, Number(d[1])));
+      var base = todayISO().slice(0, 7);
+      var iso = base + '-' + (day < 10 ? '0' + day : day);
+      if (iso < todayISO()) {
+        var y = Number(base.slice(0, 4)), mo = Number(base.slice(5, 7)) + 1;
+        if (mo > 12) { mo = 1; y++; }
+        iso = y + '-' + (mo < 10 ? '0' + mo : mo) + '-' + (day < 10 ? '0' + day : day);
+      }
+      return iso;
+    }
+    return todayISO();
+  }
+
+  function parseCommand(text) {
+    var s = ' ' + voiceNorm(text) + ' ';
+    var amount = voiceNumber(text);
+    var i;
+
+    if (/(افتح|روح|وريني|خدني|اذهب|انتقل|وديني|افتحلي)/.test(s)) {
+      for (i = 0; i < PAGE_WORDS.length; i++) {
+        if (PAGE_WORDS[i].re.test(s)) return { kind: 'nav', view: PAGE_WORDS[i].view, label: PAGE_WORDS[i].label, raw: text };
+      }
+    }
+    if (/(اخر حركه|اخر عمليه|اخر معامله|اخر حاجه)/.test(s) && /(امسح|مسح|احذف|شيل|ارجع|تراجع|الغي)/.test(s)) {
+      return { kind: 'undoLast', raw: text };
+    }
+    if (/(خزنه جديده|خزنه جديد|محفظه جديده|محفظه جديد|حساب جديد|مكان جديد|خزنه تانيه)/.test(s)) {
+      return { kind: 'newWallet', name: voiceName(text, ['اسمها', 'اسمه', 'باسم', 'اسم']), balance: amount, raw: text };
+    }
+    if (/(حول|تحويل|انقل|نقل)/.test(s) && amount > 0) {
+      var ws = walletsInOrder(text);
+      return { kind: 'transfer', amount: amount, from: ws[0] || null, to: ws[1] || null, raw: text };
+    }
+    if (/(التزام|قسط|فاتوره|اشتراك|ايجار|جمعيه)/.test(s) && amount > 0) {
+      var nm = voiceName(text, ['اسمه', 'اسمها', 'باسم', 'اسم']);
+      if (!nm) nm = voiceNorm(text).replace(/(اضف|ضيف|حط|سجل|اعمل|التزام|قسط|فاتوره|اشتراك|جديد|جديده|بمبلغ|مبلغ|جنيه|بكره|بكرا|غدا|النهارده|اليوم|بعد|يوم|ايام|الشهر|الجاي|القادم|علي|على|في)/g, ' ').replace(/[0-9]+(?:\.[0-9]+)?/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+      return { kind: 'commit', name: nm, amount: amount, due: parseDue(text), raw: text };
+    }
+
+    var p = parseVoice(text);
+    if (p.amount > 0) return { kind: 'tx', type: p.type, amount: p.amount, wallet: p.wallet, raw: text };
+    return { kind: 'unknown', raw: text };
+  }
+
+  function vrow(k, v) {
+    return '<div class="row"><span class="nm"><b>' + k + '</b></span><span class="val">' + v + '</span></div>';
+  }
+
+  function voiceUnknown(heard) {
+    openSheet('<h3>مش فاهم</h3>' +
+      '<div class="voice-heard">«' + esc(heard || '') + '»</div>' +
+      '<p class="hint" style="margin-top:0;font-size:14px">أفهم أوامر زي:</p>' +
+      '<p class="hint" style="font-size:13.5px;line-height:1.9">' +
+        '· «دخل ١٠,٠٠٠ في البنك الأهلي»<br>' +
+        '· «حول ٥٠٠ من كاش إلى البنك الأهلي»<br>' +
+        '· «خزنة جديدة اسمها فوري باي وفيها ٢٠٠٠»<br>' +
+        '· «اضف التزام قسط العربية ١٢٠٠ بكرة»<br>' +
+        '· «امسح آخر حركة»<br>' +
+        '· «افتح العمليات»' +
+      '</p>' +
+      '<div class="btn-row"><button class="btn-ghost" id="voiceRetry">جرّب تاني</button></div>');
+    document.getElementById('voiceRetry').addEventListener('click', function () { closeSheet(); setTimeout(voiceStart, 250); });
+  }
+
+  function voiceReview(cmd, heard) {
+    if (!cmd || cmd.kind === 'unknown') { voiceUnknown(heard); return; }
+    var rows = '', label = '', ok = true, extra = '', run = null;
+
+    if (cmd.kind === 'nav') {
+      rows = vrow('أفتح صفحة', esc(cmd.label));
+      label = 'افتح';
+      run = function () {
+        ui.view = cmd.view; render(); window.scrollTo(0, 0);
+        closeSheet(); toast('فتحت ' + cmd.label);
+      };
+    } else if (cmd.kind === 'tx') {
+      rows = vrow('النوع', cmd.type === 'in' ? 'فلوس دخلت' : 'فلوس طلعت') +
+        vrow('المبلغ', cmd.amount ? money(cmd.amount) : 'مش واضح') +
+        vrow('الخزنة', cmd.wallet ? esc(cmd.wallet.name) : 'مش واضحة');
+      label = 'سجّل الحركة';
+      ok = !!(cmd.amount > 0 && cmd.wallet);
+      if (!ok) extra = '<p class="hint" style="color:var(--red)">محتاج أعرف المبلغ والخزنة — سجّلها بإيدك أو جرّب تاني.</p>';
+      run = function () {
+        S.txs.push({
+          id: uid(), type: cmd.type, cat: (S.cats[cmd.type === 'in' ? 'income' : 'expense'] || ['أخرى'])[0],
+          wallet: cmd.wallet.id, date: todayISO(), amount: cmd.amount, note: '', proj: '', receipt: '', created: Date.now()
+        });
+        save('تسجيل حركة بالصوت'); closeSheet(); render();
+        toast(cmd.type === 'in' ? 'اتسجل الدخل بالصوت' : 'اتسجل المصروف بالصوت');
+        showUndo();
+      };
+    } else if (cmd.kind === 'newWallet') {
+      rows = vrow('خزنة جديدة', cmd.name ? esc(cmd.name) : 'مش واضح') +
+        vrow('رصيد افتتاحي', cmd.balance ? money(cmd.balance) : 'مش واضح');
+      label = 'اعمل الخزنة';
+      ok = !!(cmd.name && cmd.balance > 0);
+      run = function () {
+        var clash = S.wallets.filter(function (x) { return voiceNorm(x.name) === voiceNorm(cmd.name); });
+        if (clash.length) { toast('فيه خزنة اسمها «' + clash[0].name + '» بالفعل'); return; }
+        S.wallets.push({ id: uid(), name: cmd.name, opening: cmd.balance, locked: 0 });
+        save('خزنة جديدة بالصوت'); closeSheet(); render();
+        toast('اتضافت خزنة «' + cmd.name + '» بـ' + money(cmd.balance));
+      };
+    } else if (cmd.kind === 'transfer') {
+      rows = vrow('تحويل', cmd.amount ? money(cmd.amount) : 'مش واضح') +
+        vrow('من', cmd.from ? esc(cmd.from.name) : 'مش واضحة') +
+        vrow('إلى', cmd.to ? esc(cmd.to.name) : 'مش واضحة');
+      label = 'حوّل';
+      ok = !!(cmd.amount > 0 && cmd.from && cmd.to && cmd.from.id !== cmd.to.id);
+      if (S.wallets.length >= 2) {
+        extra = '<div class="field" style="margin-top:10px"><label>لو الخزنة مش صح، اختارها من هنا</label>' +
+          '<div class="chips" id="vFrom">' + S.wallets.map(function (w) {
+            return '<button type="button" class="chip' + (cmd.from && cmd.from.id === w.id ? ' on' : '') + '" data-vf="' + w.id + '">من ' + esc(w.name) + '</button>';
+          }).join('') + '</div><div class="chips" id="vTo" style="margin-top:6px">' + S.wallets.map(function (w) {
+            return '<button type="button" class="chip' + (cmd.to && cmd.to.id === w.id ? ' on' : '') + '" data-vt="' + w.id + '">إلى ' + esc(w.name) + '</button>';
+          }).join('') + '</div></div>';
+      }
+      run = function () {
+        if (walletBalance(cmd.from) < cmd.amount) { toast('المتاح في «' + cmd.from.name + '» أقل من المبلغ'); return; }
+        S.moves.push({ id: uid(), type: 'transfer', from: cmd.from.id, to: cmd.to.id, amount: cmd.amount, date: todayISO() });
+        save('تحويل بالصوت'); closeSheet(); render();
+        toast('اتحول ' + money(cmd.amount) + ' من ' + cmd.from.name + ' إلى ' + cmd.to.name);
+      };
+    } else if (cmd.kind === 'undoLast') {
+      var lt = lastTx();
+      rows = vrow('هيمسح', lt ? esc(lt.cat || 'حركة') + ' · ' + money(lt.amount) + ' · ' + fmtDay(lt.date) : 'مفيش حركات');
+      label = 'امسح آخر حركة';
+      ok = !!lt;
+      run = function () { closeSheet(); setTimeout(undoStep, 120); };
+    } else if (cmd.kind === 'commit') {
+      rows = vrow('التزام', cmd.name ? esc(cmd.name) : 'مش واضح') +
+        vrow('المبلغ', cmd.amount ? money(cmd.amount) : 'مش واضح') +
+        vrow('أول استحقاق', fmtDay(cmd.due));
+      label = 'أضف الالتزام';
+      ok = !!(cmd.name && cmd.amount > 0);
+      run = function () {
+        if (!S.wallets.length) { toast('ضيف خزنة الأول'); return; }
+        S.recurs.push({
+          id: uid(), name: cmd.name, kind: 'out', amount: cmd.amount, freq: 'monthly',
+          nextDue: cmd.due, forever: true, wallet: S.wallets[0].id,
+          cat: (S.cats.expense || ['أخرى'])[0], paid: 0
+        });
+        save('التزام جديد بالصوت'); closeSheet(); render();
+        toast('اتضاف التزام «' + cmd.name + '» · ' + fmtDay(cmd.due));
+      };
+    }
+
     openSheet('<h3>فهمت كده</h3>' +
-      '<div class="voice-heard">«' + esc(heard) + '»</div>' +
-      '<div class="rows" style="gap:0">' +
-        '<div class="row" style="padding-top:0"><span class="nm"><b>النوع</b></span><span class="val">' + (p.type === 'in' ? 'فلوس دخلت' : 'فلوس طلعت') + '</span></div>' +
-        '<div class="row"><span class="nm"><b>المبلغ</b></span><span class="val num">' + (p.amount ? money(p.amount) : 'مش واضح') + '</span></div>' +
-        '<div class="row"><span class="nm"><b>الخزنة</b></span><span class="val">' + (w ? esc(w.name) : 'مش واضحة') + '</span></div>' +
-      '</div>' +
-      (p.amount > 0 && w
-        ? '<button class="btn-primary" id="voiceOk" style="margin-top:14px">سجّل الحركة</button>'
-        : '<p class="hint" style="color:var(--red)">محتاج أعرف المبلغ والخزنة — سجّلها بإيدك أو جرّب تاني.</p>') +
+      '<div class="voice-heard">«' + esc(heard || cmd.raw || '') + '»</div>' +
+      '<div class="rows" style="gap:0">' + rows + '</div>' +
+      extra +
+      (ok ? '<button class="btn-primary" id="voiceOk" style="margin-top:14px">' + label + '</button>' : '') +
       '<div class="btn-row" style="margin-top:8px">' +
         '<button class="btn-ghost" id="voiceRetry">جرّب تاني</button>' +
-        '<button class="btn-ghost" id="voiceManual">سجّلها بإيدي</button>' +
+        (cmd.kind === 'nav' ? '' : '<button class="btn-ghost" id="voiceManual">' + (cmd.kind === 'tx' ? 'سجّلها بإيدي' : 'أعملها بإيدي') + '</button>') +
       '</div>');
-    var ok = document.getElementById('voiceOk');
-    if (ok) ok.addEventListener('click', function () {
-      S.txs.push({
-        id: uid(), type: p.type, cat: (S.cats[p.type === 'in' ? 'income' : 'expense'] || ['أخرى'])[0],
-        wallet: w.id, date: todayISO(), amount: p.amount, note: '', proj: '', created: Date.now()
-      });
-      save('تسجيل حركة بالصوت');
-      closeSheet(); render();
-      toast(p.type === 'in' ? 'اتسجل الدخل بالصوت' : 'اتسجل المصروف بالصوت');
-      showUndo();
-    });
+
+    var okBtn = document.getElementById('voiceOk');
+    if (okBtn) okBtn.addEventListener('click', function () { if (run) run(); });
     document.getElementById('voiceRetry').addEventListener('click', function () { closeSheet(); setTimeout(voiceStart, 250); });
     document.getElementById('voiceManual').addEventListener('click', function () {
       closeSheet();
-      setTimeout(function () { openTxSheet(p.type); }, 250);
-      setTimeout(function () {
-        var a = document.getElementById('fAmount');
-        if (a && p.amount) a.value = String(p.amount);
-      }, 420);
+      if (cmd.kind === 'tx') {
+        setTimeout(function () { openTxSheet(cmd.type); }, 250);
+        setTimeout(function () { var a = document.getElementById('fAmount'); if (a && cmd.amount) a.value = String(cmd.amount); }, 420);
+      } else if (cmd.kind === 'newWallet') {
+        setTimeout(function () { openWalletSheet(null); }, 250);
+        setTimeout(function () {
+          var n = document.getElementById('wName'), o = document.getElementById('wOpen');
+          if (n && cmd.name) n.value = cmd.name;
+          if (o && cmd.balance) o.value = String(cmd.balance);
+        }, 450);
+      } else if (cmd.kind === 'transfer') {
+        setTimeout(function () { moveSheet('transfer'); }, 250);
+      } else if (cmd.kind === 'commit') {
+        setTimeout(function () { openRecurSheet('out'); }, 250);
+        setTimeout(function () {
+          var n = document.getElementById('rName'), a = document.getElementById('rAmount'), d = document.getElementById('rDate');
+          if (n && cmd.name) n.value = cmd.name;
+          if (a && cmd.amount) a.value = String(cmd.amount);
+          if (d && cmd.due) d.value = cmd.due;
+        }, 450);
+      } else if (cmd.kind === 'nav') {
+        setTimeout(function () { ui.view = cmd.view; render(); }, 250);
+      } else {
+        setTimeout(function () { openTxSheet('out'); }, 250);
+      }
+    });
+
+    var fw = document.getElementById('vFrom'), tw = document.getElementById('vTo');
+    if (fw) fw.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-vf]');
+      if (!b) return;
+      cmd.from = walletById(b.dataset.vf);
+      fw.querySelectorAll('.chip').forEach(function (x) { x.classList.toggle('on', x.dataset.vf === b.dataset.vf); });
+      if (!document.getElementById('voiceOk') && cmd.amount && cmd.from && cmd.to && cmd.from.id !== cmd.to.id) { closeSheet(); voiceReview(cmd, heard); }
+    });
+    if (tw) tw.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-vt]');
+      if (!b) return;
+      cmd.to = walletById(b.dataset.vt);
+      tw.querySelectorAll('.chip').forEach(function (x) { x.classList.toggle('on', x.dataset.vt === b.dataset.vt); });
+      if (!document.getElementById('voiceOk') && cmd.amount && cmd.from && cmd.to && cmd.from.id !== cmd.to.id) { closeSheet(); voiceReview(cmd, heard); }
     });
   }
   /* خطّاف للاختبار بس */
+  document.body.classList.add(VOICE_BTN === 'header' ? 'voice-header' : 'voice-float');
   window.__masareefVoice = parseVoice;
+  window.__masareefCommand = parseCommand;
   window.__masareefVoiceReview = voiceReview;
   /* ================= نهاية بلوك الصوت ================= */
 
@@ -2491,7 +2737,8 @@ if ('serviceWorker' in navigator) {
 
   function settingsHTML() {
     var tabs = [['money', 'الفلوس'], ['account', 'حسابي'], ['alerts', 'بلاطة والتنبيهات']];
-    return '<div class="page-head"><button class="icon-btn" data-act="goHome" aria-label="رجوع">' + ICON.chevL + '</button><h1>الإعدادات</h1></div>' +
+    return '<div class="page-head"><button class="icon-btn" data-act="goHome" aria-label="رجوع">' + ICON.chevL + '</button><h1>الإعدادات</h1><span class="spacer"></span>' +
+      voiceHeaderBtn() + '</div>' +
       '<div class="seg3">' + tabs.map(function (t) {
         return '<button class="' + (setTab === t[0] ? 'on' : '') + '" data-act="setTab" data-tab="' + t[0] + '">' + t[1] + '</button>';
       }).join('') + '</div>' +
