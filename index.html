@@ -401,17 +401,13 @@ input.f.search,select.f{background:var(--card);border:1px solid var(--line);bord
 @media print{#topbar,#tabbar,#undoHost,.btn-primary,.btn-ghost,.btn-mini,.chip-btn,.quick-row,.big-actions,.repeat-btn,.filters,#txSearch{display:none!important}#view{padding:0}body{background:#fff}}
 
 /* زرار التراجع */
-#undoHost{position:fixed;inset-inline:0;bottom:calc(140px + env(safe-area-inset-bottom));display:flex;justify-content:center;z-index:95;pointer-events:none}
-/* شريط تراجع جوه الرئيسية */
-.undo-inline{display:flex;align-items:center;gap:10px;background:#fff8e1;border:1px solid #f0d78c;border-radius:12px;padding:9px 12px;margin-top:8px}
-.undo-inline .ui-t{flex:1;min-width:0;font-size:13px;color:#7a5c05;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.undo-inline .ui-b{background:#7a5c05;color:#fff;border:0;border-radius:9px;padding:8px 16px;font-family:inherit;font-size:13px;font-weight:700}
+#undoHost{position:fixed;inset-inline:0;bottom:calc(158px + env(safe-area-inset-bottom));display:flex;justify-content:center;z-index:95;pointer-events:none}
 /* زرار تراجع لكل حركة في العمليات */
 .tx-main{display:flex;align-items:center;gap:11px;flex:1;min-width:0;background:none;border:0;padding:0;font-family:inherit;text-align:start;color:inherit}
 .tx-undo{width:36px;height:36px;border-radius:11px;background:var(--red-l);color:var(--red);border:0;display:grid;place-items:center;flex:0 0 auto}
 .tx-undo svg{width:17px;height:17px}
 .undo-pill{pointer-events:auto;background:var(--ink);color:#fff;border:0;border-radius:999px;padding:11px 18px;font-size:14px;font-weight:500;box-shadow:0 8px 22px rgba(0,0,0,.25);max-width:88vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-body.embedded #undoHost{bottom:calc(64px + env(safe-area-inset-bottom))}
+body.embedded #undoHost{bottom:calc(134px + env(safe-area-inset-bottom))}
 
 /* ===== أدوات ===== */
 .page-head{display:flex;align-items:center;gap:10px;margin:10px 2px 10px}
@@ -544,7 +540,9 @@ table.rt tfoot td{border-bottom:0;font-weight:700;padding-top:10px}
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
+    navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).then(function (reg) {
+      try { reg.update(); } catch (e) { }
+    }).catch(function () {});
   });
 }
 </script>
@@ -735,6 +733,7 @@ if ('serviceWorker' in navigator) {
   /* ---------------- تراجع عن آخر خطوة ---------------- */
   var undoStack = [];
   var prevSnapshot;
+  var pillTimer = null;
 
   function save(label) {
     var now = JSON.stringify(S);
@@ -746,13 +745,11 @@ if ('serviceWorker' in navigator) {
     MEM = S;
     if (ADAPTER && ADAPTER.write) {
       try { ADAPTER.write(S); } catch (e) { /* ignore */ }
-      paintUndo();
       return;
     }
     if (LS) {
       try { LS.setItem(KEY, JSON.stringify(S)); } catch (e) { /* quota */ }
     }
-    paintUndo();
   }
 
   function saveQuiet() {
@@ -760,11 +757,9 @@ if ('serviceWorker' in navigator) {
     MEM = S;
     if (ADAPTER && ADAPTER.write) {
       try { ADAPTER.write(S); } catch (e) { }
-      paintUndo();
       return;
     }
     if (LS) { try { LS.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
-    paintUndo();
   }
 
   function softRefresh() {
@@ -787,6 +782,7 @@ if ('serviceWorker' in navigator) {
 
   function undoLast() {
     var e = undoStack.pop();
+    clearUndo();
     if (!e) return;
     try { S = fixState(JSON.parse(e.snap)); } catch (err) { return; }
     prevSnapshot = JSON.stringify(S);
@@ -795,25 +791,19 @@ if ('serviceWorker' in navigator) {
     toast('رجعت: ' + e.label);
   }
 
-  function paintUndo() {
+  /* تراجع مؤقت: بيظهر ٣ ثواني بس بعد الحركة وبينشال لوحده */
+  function showUndo() {
     var host = document.getElementById('undoHost');
     if (!host) return;
-    var e = undoStack[undoStack.length - 1];
-    /* في الرئيسية بنعرض شريط تراجع جوه الصفحة نفسه تحت الزرارين، فمش محتاجين العائم */
-    if (!e || ui.view === 'home') { host.innerHTML = ''; return; }
-    var many = undoStack.length > 1 ? ' (' + undoStack.length + ' خطوات)' : '';
-    host.innerHTML = '<button class="undo-pill" data-act="undoLast">↩ تراجع' + many + ': ' + esc(e.label) + '</button>';
+    if (!undoStack.length) { host.innerHTML = ''; return; }
+    host.innerHTML = '<button class="undo-pill" data-act="undoLast">↩ تراجع</button>';
+    clearTimeout(pillTimer);
+    pillTimer = setTimeout(clearUndo, 3000);
   }
-
-  /* شريط تراجع ثابت جوه الرئيسية — بيتشاف على طول بعد أي إضافة */
-  function undoBarHTML() {
-    var e = undoStack[undoStack.length - 1];
-    if (!e) return '';
-    var many = undoStack.length > 1 ? ' · ' + undoStack.length + ' خطوات' : '';
-    return '<div class="undo-inline">' +
-      '<span class="ui-t">آخر خطوة: ' + esc(e.label) + many + '</span>' +
-      '<button class="ui-b" data-act="undoLast">تراجع</button>' +
-      '</div>';
+  function clearUndo() {
+    clearTimeout(pillTimer);
+    var h = document.getElementById('undoHost');
+    if (h) h.innerHTML = '';
   }
 
   /* ---------------- helpers ---------------- */
@@ -1525,7 +1515,6 @@ if ('serviceWorker' in navigator) {
       }
       if (EMBEDDED) setTimeout(postHeight, 30);
     }
-    paintUndo();
     bindInlineSelects();
   }
 
@@ -1635,10 +1624,23 @@ if ('serviceWorker' in navigator) {
       '</div>';
   }
 
+  /* آخر حركة في الدفتر (الأحدث بالتاريخ ثم بوقت التسجيل) */
+  function txNewer(a, b) {
+    var ad = String(a.date || ''), bd = String(b.date || '');
+    if (ad !== bd) return ad > bd;
+    return (Number(a.created) || 0) > (Number(b.created) || 0);
+  }
+
+  function lastTx() {
+    var best = null;
+    (S.txs || []).forEach(function (t) { if (!best || txNewer(t, best)) best = t; });
+    return best;
+  }
+
   /* آخر الحركات المتكررة: حركة واحدة لكل (نوع + فئة + خزنة) */
   function recentDistinctTxs(n) {
     var out = [], seen = {};
-    var list = (S.txs || []).slice().sort(function (a, b) { return (Number(b.created) || 0) - (Number(a.created) || 0); });
+    var list = (S.txs || []).slice().sort(function (a, b) { return txNewer(b, a) ? -1 : 1; });
     for (var i = 0; i < list.length && out.length < (n || 5); i++) {
       var t = list[i];
       var key = t.type + '|' + (t.cat || '') + '|' + (t.wallet || '');
@@ -1656,6 +1658,26 @@ if ('serviceWorker' in navigator) {
     var w = walletById(t.wallet);
     var lbl = (t.cat || (t.type === 'in' ? 'دخل' : 'مصروف')) + ' · ' + (ui.hide ? '••••' : num(t.amount)) + ' ج.م' + (w ? ' · ' + w.name : '');
     return '<button class="repeat-btn" data-act="repeatOpen"><span>كرر حركة</span><span class="rp-t">' + esc(lbl) + '</span><span class="rp-a">اختار</span></button>';
+  }
+
+  /* زرار تراجع ثابت تحت «كرر حركة»: كل دوسة بتنزّل آخر حركة فاضلة */
+  function undoFixedHTML() {
+    var list = (S.txs || []).slice().sort(function (a, b) { return txNewer(b, a) ? -1 : 1; });
+    var t = list[0];
+    var w = t ? walletById(t.wallet) : null;
+    var lbl = t ? ((t.cat || (t.type === 'in' ? 'دخل' : 'مصروف')) + ' · ' + (ui.hide ? '••••' : num(t.amount)) + ' ج.م' + (w ? ' · ' + w.name : '')) : 'مفيش حركات';
+    return '<button class="repeat-btn" data-act="undoStep"><span>تراجع</span><span class="rp-t">' + esc(lbl) + '</span><span class="rp-a">↩</span></button>';
+  }
+
+  function undoStep() {
+    var list = (S.txs || []).slice().sort(function (a, b) { return txNewer(b, a) ? -1 : 1; });
+    if (!list.length) { toast('مفيش حركات تتتراجع'); return; }
+    var t = list[0];
+    S.txs = S.txs.filter(function (x) { return x.id !== t.id; });
+    save('تراجع عن حركة');
+    render();
+    toast('اتمسحت «' + (t.cat || (t.type === 'in' ? 'دخل' : 'مصروف')) + '» · ' + num(t.amount) + ' ج.م');
+    showUndo();
   }
 
   function openRepeatSheet() {
@@ -1784,7 +1806,7 @@ if ('serviceWorker' in navigator) {
         '<button class="btn-big btn-out" data-act="addTx" data-type="out">− فلوس طلعت</button>' +
       '</div>' +
       repeatBtnHTML() +
-      undoBarHTML() +
+      undoFixedHTML() +
       '<div class="quick-row" style="margin-top:8px">' +
         '<button class="btn-mini" data-act="deposit">+ في الخزنة</button>' +
         '<button class="btn-mini" data-act="transfer">تحويل</button>' +
@@ -1928,7 +1950,7 @@ if ('serviceWorker' in navigator) {
               '<span class="b"><b>' + esc(t.cat || (t.type === 'in' ? 'دخل' : 'مصروف')) + '</b><span>' + esc(sub) + '</span></span>' +
               '<span class="amt ' + (t.type === 'in' ? 'pos' : 'neg') + ' num">' + (t.type === 'in' ? '+' : '−') + (ui.hide ? '••••' : num(t.amount)) + '</span>' +
             '</button>' +
-            '<button class="tx-undo" data-act="delTxRow" data-id="' + t.id + '" aria-label="تراجع عن الحركة">' +
+            '<button class="tx-undo" data-act="delTxRow" data-id="' + t.id + '" aria-label="امسح الحركة">' +
               '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v5"/><path d="M14 11v5"/></svg>' +
             '</button>' +
           '</div>';
@@ -2840,13 +2862,14 @@ if ('serviceWorker' in navigator) {
       save(tx ? 'تعديل حركة' : 'تسجيل حركة جديدة');
       closeSheet();
       render();
+      if (!isEdit) showUndo();
     });
 
     var del = document.getElementById('delTx');
     if (del) del.addEventListener('click', function () {
       uiConfirm('مسح الحركة', 'الحركة هتتشال من الحساب نهائي.', 'امسح', function () {
         S.txs = S.txs.filter(function (x) { return x.id !== tx.id; });
-        save('حذف حركة'); render(); toast('تم المسح');
+        save('حذف حركة'); render(); toast('اتمسحت — تقدر ترجعها بـ«تراجع»'); showUndo();
       }, true);
     });
   }
@@ -3614,6 +3637,8 @@ if ('serviceWorker' in navigator) {
       openDepositSheet(el.dataset.wallet || '');
     } else if (act === 'repeatOpen') {
       openRepeatSheet();
+    } else if (act === 'undoStep') {
+      undoStep();
     } else if (act === 'bioToggle') {
       if (!bioSupported()) { toast('المتصفح ده مش بيدعم قفل البصمة'); return; }
       if (bioEnabled()) {
@@ -3654,9 +3679,9 @@ if ('serviceWorker' in navigator) {
       var dtId = el.dataset.id, dt = null;
       for (var di = 0; di < S.txs.length; di++) if (S.txs[di].id === dtId) dt = S.txs[di];
       if (!dt) return;
-      uiConfirm('تراجع عن الحركة', 'هتمسح «' + (dt.cat || 'حركة') + '» بمبلغ ' + num(dt.amount) + ' ج.م (' + fmtDay(dt.date) + '). متأكد؟', 'امسح الحركة', function () {
+      uiConfirm('مسح الحركة', 'هتمسح «' + (dt.cat || 'حركة') + '» بمبلغ ' + num(dt.amount) + ' ج.م (' + fmtDay(dt.date) + '). متأكد؟', 'امسح الحركة', function () {
         S.txs = S.txs.filter(function (x) { return x.id !== dtId; });
-        save('مسح حركة'); render(); toast('اتمسحت — دوس «تراجع» لو غلطت');
+        save('مسح حركة'); render(); toast('اتمسحت — تقدر ترجعها بـ«تراجع»'); showUndo();
       }, true);
     } else if (act === 'addWallet') {
       openWalletSheet(null);
