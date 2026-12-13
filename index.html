@@ -919,6 +919,30 @@ if ('serviceWorker' in navigator) {
     }
     return { income: inc, expense: exp, net: inc - exp, count: count };
   }
+  /* فاضل كام للشهر: المتبقي مقسوم على الأيام الفاضلة */
+  function daysInMonth(m) {
+    var y = Number(String(m).slice(0, 4)), mo = Number(String(m).slice(5, 7));
+    return new Date(y, mo, 0).getDate();
+  }
+  function monthLeftInfo() {
+    var m = thisMonth();
+    var t = monthTotals(m);
+    var dim = daysInMonth(m);
+    var day = Number(todayISO().slice(8, 10)) || 1;
+    var daysLeft = Math.max(1, dim - day + 1);
+    var fromIncome = t.income > 0;
+    var budget = fromIncome ? t.income : totalAvailable();
+    var left = budget - t.expense;
+    var perDay = left > 0 ? left / daysLeft : 0;
+    var pace = t.expense / Math.max(1, day);
+    var projected = t.expense + pace * (daysLeft - 1);
+    return {
+      month: m, day: day, dim: dim, daysLeft: daysLeft,
+      income: t.income, expense: t.expense, budget: budget, left: left,
+      perDay: perDay, pace: pace, projected: projected, fromIncome: fromIncome
+    };
+  }
+
   function goldValue() {
     return sum(S.gold.map(function (g) { return (Number(g.grams) || 0) * (Number(g.pricePerGram) || 0); }));
   }
@@ -1831,6 +1855,21 @@ if ('serviceWorker' in navigator) {
           '<button class="btn-mini" data-act="adjustAvail">عدل الأرصدة</button>' +
         '</div>' +
       '</section>' +
+
+      (function () {
+        var ml = monthLeftInfo();
+        var over = ml.left <= 0;
+        return '<section class="card"><div class="card-head"><h2>فاضل كام للشهر</h2><span class="spacer"></span>' +
+            '<span class="c">فاضل ' + ml.daysLeft + (ml.daysLeft === 1 || ml.daysLeft >= 11 ? ' يوم' : ' أيام') + '</span></div>' +
+          '<div class="total-line"><span class="t ' + (over ? 'neg' : '') + '">' + (ui.hide ? '••••' : money(ml.perDay)) + '</span>' +
+            '<span class="c">' + (over ? 'خلّصت ميزانية الشهر' : 'تقدر تصرف في اليوم') + '</span></div>' +
+          '<div class="rows" style="gap:0">' +
+            '<div class="row" style="padding-top:0"><span class="nm"><b>' + (over ? 'الزيادة' : 'فاضل من الشهر') + '</b>' +
+              '<span>' + (ml.fromIncome ? 'دخل الشهر ' + money(ml.income) : 'من فلوسك المتاحة') + ' − مصروف ' + money(ml.expense) + '</span></span>' +
+              '<span class="val ' + (over ? 'neg' : '') + '">' + (ui.hide ? '••••' : money(Math.abs(ml.left))) + '</span></div>' +
+            '<div class="row"><span class="nm"><b>على معدلك الحالي</b><span>بتصرف ' + (ui.hide ? '••••' : money(ml.pace)) + ' في اليوم · الشهر كده يخلص على ' + (ui.hide ? '••••' : money(ml.projected)) + '</span></span></div>' +
+          '</div></section>';
+      })() +
 
       '<div class="two-up">' +
         '<section class="card mini-card">' +
