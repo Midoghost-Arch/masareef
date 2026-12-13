@@ -115,6 +115,11 @@ input,select,textarea{font-family:inherit;font-size:16px;color:var(--ink)}
 .filters::-webkit-scrollbar{display:none}
 input.f.search{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13.5px;font-weight:600;box-shadow:var(--shadow);width:100%}
 select.f{appearance:none;background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:13.5px;font-weight:600;color:var(--ink);box-shadow:var(--shadow)}
+.proj-total{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 14px;margin:8px 0 12px;box-shadow:var(--shadow)}
+.proj-total .k{font-size:13.5px;font-weight:800;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.proj-total .v{font-size:17px;font-weight:800}
+.proj-total .v.pos{color:var(--green-d)}
+.proj-total .v.neg{color:var(--red)}
 .daygroup{margin-bottom:14px}
 .dayhead{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);font-weight:700;padding:0 4px 6px}
 .tx{display:flex;align-items:center;gap:11px;background:#fff;border-radius:15px;padding:12px;margin-bottom:8px;box-shadow:var(--shadow)}
@@ -703,6 +708,7 @@ if ('serviceWorker' in navigator) {
       if (typeof w.opening !== 'number') w.opening = Number(w.opening) || 0;
     });
     d.txs = d.txs || [];
+    d.projects = d.projects || [];
     d.moves = d.moves || [];
     d.dues = d.dues || [];
     d.recurs = d.recurs || [];
@@ -1109,7 +1115,7 @@ if ('serviceWorker' in navigator) {
     month: thisMonth(),
     hide: false,
     slide: 0,
-    filter: { month: thisMonth(), wallet: 'all', type: 'all', cat: 'all', q: '' }
+    filter: { month: thisMonth(), wallet: 'all', type: 'all', cat: 'all', proj: 'all', q: '' }
   };
 
   var ICON = {
@@ -1894,6 +1900,8 @@ if ('serviceWorker' in navigator) {
       if (f.wallet !== 'all' && t.wallet !== f.wallet) return false;
       if (f.type !== 'all' && t.type !== f.type) return false;
       if (f.cat && f.cat !== 'all' && String(t.cat || '') !== f.cat) return false;
+      if (f.proj === '_none') { if (t.proj) return false; }
+      else if (f.proj && f.proj !== 'all' && String(t.proj || '') !== f.proj) return false;
       if (f.q) {
         var wq = walletById(t.wallet);
         var hay = [t.cat, t.note, wq ? wq.name : ''].join(' ').toLowerCase();
@@ -1901,6 +1909,27 @@ if ('serviceWorker' in navigator) {
       }
       return true;
     }).sort(function (a, b) { return a.date === b.date ? (b.created || 0) - (a.created || 0) : (a.date < b.date ? 1 : -1); });
+  }
+
+  /* مواقع/مشاريع الشغل: اختياري لكل حركة */
+  function allProjNames() {
+    var seen = {}, out = [];
+    function add(v) {
+      v = String(v || '').trim();
+      if (!v || seen[v]) return;
+      seen[v] = 1; out.push(v);
+    }
+    (S.projects || []).forEach(add);
+    (S.txs || []).forEach(function (t) { add(t.proj); });
+    return out;
+  }
+  function projTotals(name) {
+    var inc = 0, exp = 0;
+    (S.txs || []).forEach(function (t) {
+      if (String(t.proj || '') !== name) return;
+      if (t.type === 'in') inc += Number(t.amount) || 0; else exp += Number(t.amount) || 0;
+    });
+    return { inc: inc, exp: exp, net: inc - exp };
   }
 
   function allCatNames() {
@@ -1934,6 +1963,11 @@ if ('serviceWorker' in navigator) {
       return '<option value="' + w.id + '"' + (f.wallet === w.id ? ' selected' : '') + '>' + esc(w.name) + '</option>';
     })).join('');
 
+    var projNames = allProjNames();
+    var projOpts = ['<option value="all">كل المواقع</option>', '<option value="_none"' + (f.proj === '_none' ? ' selected' : '') + '>بدون موقع</option>'].concat(projNames.map(function (c) {
+      return '<option value="' + esc(c) + '"' + (f.proj === c ? ' selected' : '') + '>' + esc(c) + '</option>';
+    })).join('');
+
     var catOpts = ['<option value="all">كل الفئات</option>'].concat(allCatNames().map(function (c) {
       return '<option value="' + esc(c) + '"' + ((f.cat || 'all') === c ? ' selected' : '') + '>' + esc(c) + '</option>';
     })).join('');
@@ -1949,7 +1983,7 @@ if ('serviceWorker' in navigator) {
       return '<div class="daygroup"><div class="dayhead"><span>' + fmtDay(day) + '</span><span class="num">' + (ui.hide ? '••••' : (dayNet > 0 ? '+' : '') + num(dayNet)) + '</span></div>' +
         groups[day].map(function (t) {
           var w = walletById(t.wallet);
-          var sub = [w ? w.name : 'بدون خزن', t.note].filter(Boolean).join(' · ');
+          var sub = [w ? w.name : 'بدون خزن', t.proj, t.note].filter(Boolean).join(' · ');
           return '<div class="tx">' +
             '<button class="tx-main" data-act="editTx" data-id="' + t.id + '">' +
               '<span class="ic ' + t.type + '">' + ICON[t.type] + '</span>' +
@@ -1970,6 +2004,7 @@ if ('serviceWorker' in navigator) {
         '<button class="pill-btn" data-act="addTx" data-type="out">+ حركة</button>' +
       '</div>' +
       '<div class="filters">' +
+        (projNames.length ? '<select class="f" data-filter="proj">' + projOpts + '</select>' : '') +
         '<select class="f" data-filter="month">' + monthOpts.join('') + '</select>' +
         '<select class="f" data-filter="wallet">' + walletOpts + '</select>' +
         '<select class="f" data-filter="cat">' + catOpts + '</select>' +
@@ -1984,7 +2019,11 @@ if ('serviceWorker' in navigator) {
       '<div class="stat-grid">' +
         '<div class="stat"><div class="k">دخل</div><div class="v pos num">' + (ui.hide ? '••••' : num(inc)) + '</div></div>' +
         '<div class="stat"><div class="k">مصروف</div><div class="v neg num">' + (ui.hide ? '••••' : num(exp)) + '</div></div>' +
-      '</div>' + body;
+      '</div>' +
+      (f.proj && f.proj !== 'all'
+        ? '<div class="proj-total"><span class="k">' + (f.proj === '_none' ? 'بدون موقع' : esc(f.proj)) + '</span>' +
+          '<span class="v num ' + (inc - exp < 0 ? 'neg' : 'pos') + '">' + (ui.hide ? '••••' : (inc - exp > 0 ? '+' : '') + num(inc - exp)) + '</span></div>'
+        : '') + body;
   }
 
   /* ---------------- confirm + sheet system ---------------- */
@@ -2752,7 +2791,8 @@ if ('serviceWorker' in navigator) {
       wallet: tx ? tx.wallet : (walletId || (S.wallets[0] ? S.wallets[0].id : '')),
       date: tx ? tx.date : todayISO(),
       amount: tx ? String(tx.amount) : '',
-      note: tx ? (tx.note || '') : ''
+      note: tx ? (tx.note || '') : '',
+      proj: tx ? (tx.proj || '') : ''
     };
     var isEdit = !!tx;
     function ck() { return draft.type === 'in' ? 'income' : 'expense'; }
@@ -2766,6 +2806,14 @@ if ('serviceWorker' in navigator) {
       return list.map(function (c) {
         return '<button type="button" class="chip' + (c === draft.cat ? ' on' : '') + '" data-cat="' + esc(c) + '">' + esc(c) + '</button>';
       }).join('') + '<button type="button" class="chip add" data-catadd="1">+ فئة</button>';
+    }
+    function projChips() {
+      var names = allProjNames();
+      return '<button type="button" class="chip' + (!draft.proj ? ' on' : '') + '" data-proj="">شخصي</button>' +
+        names.map(function (c) {
+          return '<button type="button" class="chip' + (c === draft.proj ? ' on' : '') + '" data-proj="' + esc(c) + '">' + esc(c) + '</button>';
+        }).join('') +
+        '<button type="button" class="chip add" data-projadd="1">+ موقع</button>';
     }
     function walletChips() {
       if (!S.wallets.length) return '<button type="button" class="btn-mini wide" id="addWalFromTx">+ أضف خزنة الأول</button>';
@@ -2785,6 +2833,7 @@ if ('serviceWorker' in navigator) {
       '</div>' +
       '<div class="field"><label>الفئة</label><div class="chips" id="catWrap">' + catChips() + '</div></div>' +
       '<div class="field"><label>الخزنة</label><div class="chips" id="walWrap">' + walletChips() + '</div></div>' +
+      '<div class="field"><label>الموقع / المشروع (اختياري)</label><div class="chips" id="projWrap">' + projChips() + '</div></div>' +
       '<div class="field"><label>التاريخ</label><input id="fDate" type="date" value="' + draft.date + '"></div>' +
       '<div class="field"><label>ملاحظة (اختياري)</label><input id="fNote" type="text" placeholder="مثال: غدا مع الشغل" value="' + esc(draft.note) + '"></div>' +
       '<button class="btn-primary" id="saveTx">' + (isEdit ? 'احفظ التعديل' : 'أضف الحركة') + '</button>' +
@@ -2843,6 +2892,38 @@ if ('serviceWorker' in navigator) {
         inp.addEventListener('blur', commit);
         return;
       }
+      var pj = e.target.closest('[data-proj]');
+      if (pj) {
+        draft.proj = pj.dataset.proj || '';
+        document.getElementById('projWrap').querySelectorAll('.chip').forEach(function (b) { b.classList.toggle('on', (b.dataset.proj || '') === draft.proj); });
+        return;
+      }
+      var pja = e.target.closest('[data-projadd]');
+      if (pja) {
+        var pwrap = document.getElementById('projWrap');
+        if (document.getElementById('newProjInline')) { document.getElementById('newProjInline').focus(); return; }
+        var pinp = document.createElement('input');
+        pinp.id = 'newProjInline';
+        pinp.type = 'text';
+        pinp.placeholder = 'اسم الموقع';
+        pinp.style.cssText = 'flex:1;min-width:120px;background:#fff;border:1.5px solid var(--green);border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600';
+        pwrap.appendChild(pinp);
+        pinp.focus();
+        var pcommit = function () {
+          var v = pinp.value.trim();
+          if (v) {
+            S.projects = S.projects || [];
+            if (S.projects.indexOf(v) === -1) S.projects.push(v);
+            saveQuiet();
+            draft.proj = v;
+          }
+          var w3 = document.getElementById('projWrap');
+          if (w3) w3.innerHTML = projChips();
+        };
+        pinp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); pcommit(); } });
+        pinp.addEventListener('blur', pcommit);
+        return;
+      }
       var w = e.target.closest('[data-wal]');
       if (w) {
         draft.wallet = w.dataset.wal;
@@ -2858,12 +2939,12 @@ if ('serviceWorker' in navigator) {
       if (!draft.wallet) { toast('اختار خزنة'); return; }
       if (isEdit) {
         tx.type = draft.type; tx.cat = draft.cat; tx.wallet = draft.wallet;
-        tx.date = date; tx.amount = amt; tx.note = note;
+        tx.date = date; tx.amount = amt; tx.note = note; tx.proj = draft.proj || '';
         toast('تم تعديل الحركة');
       } else {
         S.txs.push({
           id: uid(), type: draft.type, cat: draft.cat, wallet: draft.wallet,
-          date: date, amount: amt, note: note, created: Date.now()
+          date: date, amount: amt, note: note, proj: draft.proj || '', created: Date.now()
         });
         toast(draft.type === 'in' ? 'تم تسجيل الدخل' : 'تم تسجيل المصروف');
       }
@@ -3415,7 +3496,7 @@ if ('serviceWorker' in navigator) {
       S.pin = pin;
       save();
       ui.month = thisMonth();
-      ui.filter = { month: thisMonth(), wallet: 'all', type: 'all', cat: 'all', q: '' };
+      ui.filter = { month: thisMonth(), wallet: 'all', type: 'all', cat: 'all', proj: 'all', q: '' };
       ui.view = 'home';
       render();
       toast('رجعت البيانات: ' + nT + ' حركة');
@@ -3490,7 +3571,7 @@ if ('serviceWorker' in navigator) {
         S.pin = pin;
         save();
         ui.month = thisMonth();
-        ui.filter = { month: thisMonth(), wallet: 'all', type: 'all', cat: 'all' };
+        ui.filter = { month: thisMonth(), wallet: 'all', type: 'all', cat: 'all', proj: 'all' };
         render();
         closeSheet();
         toast('تم استيراد البيانات');
