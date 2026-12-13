@@ -765,6 +765,7 @@ if ('serviceWorker' in navigator) {
     if (typeof d.settings.nisabGrams !== 'number') d.settings.nisabGrams = 85;
     if (typeof d.settings.goldPrice !== 'number') d.settings.goldPrice = 0;
     if (!d.settings.currency) d.settings.currency = 'ج.م';
+    if (typeof d.settings.budget !== 'number') d.settings.budget = 0;
     if (!('goldAuto' in d.settings)) d.settings.goldAuto = null;
     if (!('fx' in d.settings)) d.settings.fx = null;
     if (!('sec' in d)) d.sec = null;
@@ -975,8 +976,12 @@ if ('serviceWorker' in navigator) {
     var dim = daysInMonth(m);
     var day = Number(todayISO().slice(8, 10)) || 1;
     var daysLeft = Math.max(1, dim - day + 1);
-    var fromIncome = t.income > 0;
-    var budget = fromIncome ? t.income : totalAvailable();
+    var setBudget = Number(S.settings.budget) || 0;
+    var fromIncome = !setBudget && t.income > 0;
+    var budget = setBudget || (fromIncome ? t.income : 0);
+    if (!budget) {
+      return { none: true, month: m, day: day, dim: dim, daysLeft: daysLeft, income: t.income, expense: t.expense, budget: 0, left: 0, perDay: 0, pace: t.expense / Math.max(1, day), projected: 0, fromIncome: false, setBudget: 0 };
+    }
     var left = budget - t.expense;
     var perDay = left > 0 ? left / daysLeft : 0;
     var pace = t.expense / Math.max(1, day);
@@ -984,7 +989,7 @@ if ('serviceWorker' in navigator) {
     return {
       month: m, day: day, dim: dim, daysLeft: daysLeft,
       income: t.income, expense: t.expense, budget: budget, left: left,
-      perDay: perDay, pace: pace, projected: projected, fromIncome: fromIncome
+      perDay: perDay, pace: pace, projected: projected, fromIncome: fromIncome, setBudget: setBudget, none: false
     };
   }
 
@@ -1955,16 +1960,26 @@ if ('serviceWorker' in navigator) {
       pricesStripHTML() +
       (function () {
         var ml = monthLeftInfo();
+        if (ml.none) {
+          return '<section class="card"><div class="card-head"><h2>فاضل كام للشهر</h2><span class="spacer"></span>' +
+              '<span class="c">فاضل ' + ml.daysLeft + (ml.daysLeft === 1 || ml.daysLeft >= 11 ? ' يوم' : ' أيام') + '</span></div>' +
+            '<p class="hint" style="margin:2px 2px 10px;font-size:14px;line-height:1.9">مفيش ميزانية محددة للشهر ده. حدد ميزانية الشهر عشان نحسبلك تقدر تصرف كام في اليوم — مش بنحسبها من أرصدتك لوحدها.</p>' +
+            '<button class="btn-primary" data-act="setBudget" style="height:46px;font-size:14.5px">حدد ميزانية الشهر</button>' +
+            (ml.income > 0 ? '<p class="hint" style="margin:8px 2px 0">دخل الشهر المسجل: ' + money(ml.income) + '</p>' : '') +
+            '</section>';
+        }
         var over = ml.left <= 0;
         return '<section class="card"><div class="card-head"><h2>فاضل كام للشهر</h2><span class="spacer"></span>' +
             '<span class="c">فاضل ' + ml.daysLeft + (ml.daysLeft === 1 || ml.daysLeft >= 11 ? ' يوم' : ' أيام') + '</span></div>' +
           '<div class="total-line"><span class="t ' + (over ? 'neg' : '') + '">' + (ui.hide ? '••••' : money(ml.perDay)) + '</span>' +
-            '<span class="c">' + (over ? 'خلّصت ميزانية الشهر' : 'تقدر تصرف في اليوم') + '</span></div>' +
+            '<span class="c">' + (over ? 'خلّصت ميزانية الشهر' : 'تقدر تصرف في اليوم') + '</span>' +
+            '<button class="chip-btn" data-act="setBudget" style="margin-inline-start:6px">تعديل</button></div>' +
           '<div class="rows" style="gap:0">' +
             '<div class="row" style="padding-top:0"><span class="nm"><b>' + (over ? 'الزيادة' : 'فاضل من الشهر') + '</b>' +
-              '<span>' + (ml.fromIncome ? 'دخل الشهر ' + money(ml.income) : 'من فلوسك المتاحة') + ' − مصروف ' + money(ml.expense) + '</span></span>' +
+              '<span>' + (ml.fromIncome ? 'دخل الشهر المسجل ' + money(ml.income) : 'ميزانية الشهر ' + money(ml.budget)) + ' − مصروف ' + money(ml.expense) + '</span></span>' +
               '<span class="val ' + (over ? 'neg' : '') + '">' + (ui.hide ? '••••' : money(Math.abs(ml.left))) + '</span></div>' +
             '<div class="row"><span class="nm"><b>على معدلك الحالي</b><span>بتصرف ' + (ui.hide ? '••••' : money(ml.pace)) + ' في اليوم · الشهر كده يخلص على ' + (ui.hide ? '••••' : money(ml.projected)) + '</span></span></div>' +
+            (ml.fromIncome ? '<div class="row"><span class="nm"><b>الميزانية من دخل الشهر</b><span>سجّل دخل الشهر فبقى هو الميزانية — تقدر تحدد ميزانية لوحدها من «تعديل»</span></span></div>' : '') +
           '</div></section>';
       })() +
 
@@ -4192,6 +4207,30 @@ if ('serviceWorker' in navigator) {
     toast('اتحفظت — مفيش رجوع في الخطوات دي');
   }
 
+  function openBudgetSheet() {
+    var cur = Number(S.settings.budget) || 0;
+    openSheet('<h3>ميزانية الشهر</h3>' +
+      '<p class="hint" style="margin-top:0;font-size:14px;line-height:1.9">اكتب المبلغ اللي عايز تصرفه الشهر ده. الكارت هيحسب منه «فاضل من الشهر» و«تقدر تصرف في اليوم».</p>' +
+      '<div class="field"><label>ميزانية ' + fmtMonth(thisMonth()) + '</label>' +
+        '<input id="bAmt" type="text" inputmode="decimal" placeholder="0" value="' + esc(cur ? String(cur) : '') + '" style="font-size:24px;font-weight:800;text-align:center"></div>' +
+      '<button class="btn-primary" id="bSave">احفظ الميزانية</button>' +
+      (cur ? '<div class="btn-row" style="margin-top:8px"><button class="btn-ghost" id="bClear">امسح الميزانية</button></div>' : ''));
+    var saveBtn = document.getElementById('bSave');
+    if (saveBtn) saveBtn.addEventListener('click', function () {
+      var v = parseFloat(String(document.getElementById('bAmt').value).replace(/[^\d.]/g, ''));
+      if (!v || v <= 0) { toast('اكتب مبلغ صحيح'); return; }
+      S.settings.budget = Math.round(v * 100) / 100;
+      save('ميزانية الشهر'); closeSheet(); render();
+      toast('ميزانية الشهر: ' + money(S.settings.budget));
+    });
+    var clearBtn = document.getElementById('bClear');
+    if (clearBtn) clearBtn.addEventListener('click', function () {
+      S.settings.budget = 0;
+      save('مسح ميزانية الشهر'); closeSheet(); render();
+      toast('اتشالت ميزانية الشهر');
+    });
+  }
+
   function startImport() {
     var inp = document.getElementById('importAny');
     if (!inp) return;
@@ -4795,6 +4834,8 @@ if ('serviceWorker' in navigator) {
       openZakatSheet();
     } else if (act === 'cats') {
       openCatsSheet();
+    } else if (act === 'setBudget') {
+      openBudgetSheet();
     } else if (act === 'saveSession') {
       saveSession();
     } else if (act === 'backupExport') {
