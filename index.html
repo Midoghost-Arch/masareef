@@ -91,6 +91,17 @@ input,select,textarea{font-family:inherit;font-size:16px;color:var(--ink)}
 .hero-split .v{font-size:16px;font-weight:700}
 
 .big-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big-actions.with-mic{grid-template-columns:1fr 1fr 54px}
+.btn-mic{height:62px;border-radius:18px;background:#fff;color:var(--green-d);border:1px solid var(--line);display:grid;place-items:center;box-shadow:var(--shadow)}
+.btn-mic svg{width:24px;height:24px}
+.btn-mic.on{background:var(--red);color:#fff;border-color:var(--red)}
+.voice-wave{display:flex;align-items:center;justify-content:center;gap:5px;height:44px}
+.voice-wave i{width:6px;border-radius:3px;background:var(--green);animation:vw .9s ease-in-out infinite}
+.voice-wave i:nth-child(2){animation-delay:.15s}
+.voice-wave i:nth-child(3){animation-delay:.3s}
+.voice-wave i:nth-child(4){animation-delay:.45s}
+@keyframes vw{0%,100%{height:10px}50%{height:34px}}
+.voice-heard{background:#f6f8f7;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:15px;font-weight:700;color:var(--ink);margin-bottom:12px;line-height:1.6}
 .btn-big{height:62px;border-radius:18px;font-size:16.5px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:var(--shadow)}
 .btn-in{background:var(--green);color:#fff;box-shadow:0 8px 18px rgba(0,168,107,.28)}
 .btn-out{background:#fff;color:var(--red);box-shadow:0 8px 18px rgba(229,72,77,.14)}
@@ -1832,9 +1843,12 @@ if ('serviceWorker' in navigator) {
       '</div>' +
       '<div class="dots3" id="slideDots"><i class="' + (ui.slide === 0 ? 'on' : '') + '"></i><i class="' + (ui.slide === 1 ? 'on' : '') + '"></i><i class="' + (ui.slide === 2 ? 'on' : '') + '"></i></div>' +
 
-      '<div class="big-actions">' +
+      '<div class="big-actions with-mic">' +
         '<button class="btn-big btn-in" data-act="addTx" data-type="in">+ فلوس دخلت</button>' +
         '<button class="btn-big btn-out" data-act="addTx" data-type="out">− فلوس طلعت</button>' +
+        '<button class="btn-mic" data-act="voiceStart" aria-label="سجّل بالصوت">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>' +
+        '</button>' +
       '</div>' +
       repeatBtnHTML() +
       undoFixedHTML() +
@@ -1931,6 +1945,172 @@ if ('serviceWorker' in navigator) {
         lastHTML +
       '</section>';
   }
+
+  /* ================= الإدخال بالصوت (بلوك مستقل — يتشال بسهولة) ================= */
+  var AR_DIGITS = { '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9' };
+  var AR_UNITS = { 'صفر': 0, 'واحد': 1, 'واحدة': 1, 'اتنين': 2, 'اثنين': 2, 'تنين': 2, 'تلاتة': 3, 'ثلاثة': 3, 'تلاته': 3, 'اربعة': 4, 'أربعة': 4, 'اربعه': 4, 'خمسة': 5, 'خمسه': 5, 'ستة': 6, 'سته': 6, 'سبعة': 7, 'سبعه': 7, 'تمانية': 8, 'ثمانية': 8, 'تمانيه': 8, 'تسعة': 9, 'تسعه': 9, 'عشرة': 10, 'عشره': 10, 'حداشر': 11, 'احدعشر': 11, 'اتناشر': 12, 'اثناشر': 12, 'تلتاشر': 13, 'اربعتاشر': 14, 'خمستاشر': 15, 'ستاشر': 16, 'سبعتاشر': 17, 'تمنتاشر': 18, 'تسعتاشر': 19, 'عشرين': 20, 'تلاتين': 30, 'ثلاثين': 30, 'اربعين': 40, 'خمسين': 50, 'ستين': 60, 'سبعين': 70, 'تمانين': 80, 'ثمانين': 80, 'تسعين': 90, 'الفين': 2000, 'ألفين': 2000, 'ميتين': 200, 'مئتين': 200, 'مليونين': 2000000 };
+  var AR_SCALE = { 'مية': 100, 'مائة': 100, 'ميه': 100, 'مايه': 100, 'الف': 1000, 'ألف': 1000, 'الاف': 1000, 'آلاف': 1000, 'مليون': 1000000, 'مليونه': 1000000 };
+
+  function voiceNorm(s) {
+    s = String(s || '');
+    s = s.replace(/[٠-٩]/g, function (d) { return AR_DIGITS[d]; });
+    s = s.replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[ًٌٍَُِّْـ]/g, '');
+    return s;
+  }
+
+  /* يحوّل كلام مصري لأرقام: «عشرة آلاف» = 10000، «٣٠٠٠» = 3000 */
+  function voiceNumber(text) {
+    var s = ' ' + voiceNorm(text).replace(/[,٬]/g, '') + ' ';
+    var m = s.match(/\d+(?:\.\d+)?/);
+    if (m) return Number(m[0]);
+    var words = s.split(/[^ء-يa-z0-9.]+/).filter(Boolean);
+    var total = 0, cur = 0, seen = false;
+    for (var i = 0; i < words.length; i++) {
+      var w = words[i];
+      if (w in AR_UNITS) {
+        var u = AR_UNITS[w];
+        if (u >= 20 && cur && cur < 10) cur = cur + u; else cur = cur + u;
+        seen = true;
+      } else if (w in AR_SCALE) {
+        var sc = AR_SCALE[w];
+        if (sc >= 1000) { total += (cur || 1) * sc; cur = 0; }
+        else { cur = (cur || 1) * sc; }
+        seen = true;
+      } else if (w === 'و' || w === 'ونص') {
+        continue;
+      }
+    }
+    return seen ? total + cur : 0;
+  }
+
+  function voiceDirection(text) {
+    var s = voiceNorm(text);
+    var outW = ['خرج', 'طلعت', 'طلع', 'صرفت', 'صرف', 'دفعت', 'دفع', 'شيل', 'سحب', 'اتخصم', 'خصم', 'مصروف', 'خسارة', 'خساره', 'دفعت'];
+    var inW = ['دخل', 'دخلت', 'وارد', 'قبض', 'قبضت', 'جاني', 'جالي', 'استلمت', 'استلم', 'ايراد', 'كسبت', 'ربح', 'حولولي'];
+    var scoreOut = 0, scoreIn = 0;
+    outW.forEach(function (w) { if (s.indexOf(w) > -1) scoreOut++; });
+    inW.forEach(function (w) { if (s.indexOf(w) > -1) scoreIn++; });
+    if (scoreIn > scoreOut) return 'in';
+    if (scoreOut > scoreIn) return 'out';
+    return '';
+  }
+
+  /* مطابقة اسم الخزنة بالتقريب: «الحساب الشخصي بتاع البنك الأهلي» ↔ «البنك الأهلي» */
+  function voiceWallet(text) {
+    var s = voiceNorm(text);
+    var best = null, bestScore = 0;
+    (S.wallets || []).forEach(function (w) {
+      var name = voiceNorm(w.name);
+      var toks = name.split(/[^ء-يa-z0-9]+/).filter(function (t) { return t.length >= 3; });
+      var score = 0;
+      if (name && s.indexOf(name) > -1) score = 100;
+      toks.forEach(function (t) {
+        if (s.indexOf(t) > -1) score = Math.max(score, 40 + t.length);
+      });
+      if (score > bestScore) { bestScore = score; best = w; }
+    });
+    return bestScore >= 43 ? best : null;
+  }
+
+  function parseVoice(text) {
+    return {
+      raw: String(text || ''),
+      type: voiceDirection(text) || 'out',
+      amount: voiceNumber(text),
+      wallet: voiceWallet(text)
+    };
+  }
+
+  var voiceRec = null, voiceBusy = false;
+
+  function voiceSupported() {
+    return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+  }
+
+  function voiceStart() {
+    if (!voiceSupported()) { toast('المتصفح ده مش بيدعم الإدخال بالصوت'); return; }
+    if (voiceBusy) return;
+    if (navigator.onLine === false) { toast('الإدخال بالصوت محتاج نت لحظة التسجيل'); return; }
+    var R = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var rec = new R();
+    rec.lang = 'ar-EG';
+    rec.interimResults = false;
+    rec.maxAlternatives = 3;
+    rec.continuous = false;
+    voiceRec = rec;
+    voiceBusy = true;
+    openSheet('<h3>اتكلم دلوقتي</h3>' +
+      '<p class="hint" style="margin-top:0;font-size:14px">مثال: «الحساب الشخصي بتاع البنك الأهلي دخل فيه ١٠,٠٠٠ جنيه» أو «شيل من كاش ٣٠٠ جنيه أكل».</p>' +
+      '<div class="voice-wave"><i></i><i></i><i></i><i></i></div>' +
+      '<p class="hint" id="voiceMsg" style="text-align:center">بسمع… اتكلم عادي</p>' +
+      '<button class="btn-ghost" id="voiceCancel" style="margin-top:10px">إلغاء</button>');
+    document.getElementById('voiceCancel').addEventListener('click', function () {
+      try { rec.abort(); } catch (e) { }
+      voiceBusy = false;
+      closeSheet();
+    });
+    rec.onresult = function (e) {
+      var alts = [];
+      try {
+        var res = e.results[0];
+        for (var i = 0; i < res.length; i++) alts.push(res[i].transcript);
+      } catch (err) { }
+      voiceBusy = false;
+      if (!alts.length) { toast('مسمعتش حاجة — جرّب تاني'); closeSheet(); return; }
+      voiceReview(parseVoice(alts[0]), alts[0]);
+    };
+    rec.onerror = function (ev) {
+      voiceBusy = false;
+      var m = ev && ev.error;
+      var msg = m === 'not-allowed' ? 'محتاج إذن المايك من المتصفح' : m === 'no-speech' ? 'مسمعتش كلام — جرّب تاني' : m === 'network' ? 'الصوت محتاج نت — جرّب تاني' : 'الصوت مش شغال دلوقتي';
+      toast(msg);
+      closeSheet();
+    };
+    rec.onend = function () { voiceBusy = false; };
+    try { rec.start(); } catch (e) { voiceBusy = false; toast('مقدرناش نبدأ التسجيل'); closeSheet(); }
+  }
+
+  function voiceReview(p, heard) {
+    var w = p.wallet;
+    openSheet('<h3>فهمت كده</h3>' +
+      '<div class="voice-heard">«' + esc(heard) + '»</div>' +
+      '<div class="rows" style="gap:0">' +
+        '<div class="row" style="padding-top:0"><span class="nm"><b>النوع</b></span><span class="val">' + (p.type === 'in' ? 'فلوس دخلت' : 'فلوس طلعت') + '</span></div>' +
+        '<div class="row"><span class="nm"><b>المبلغ</b></span><span class="val num">' + (p.amount ? money(p.amount) : 'مش واضح') + '</span></div>' +
+        '<div class="row"><span class="nm"><b>الخزنة</b></span><span class="val">' + (w ? esc(w.name) : 'مش واضحة') + '</span></div>' +
+      '</div>' +
+      (p.amount > 0 && w
+        ? '<button class="btn-primary" id="voiceOk" style="margin-top:14px">سجّل الحركة</button>'
+        : '<p class="hint" style="color:var(--red)">محتاج أعرف المبلغ والخزنة — سجّلها بإيدك أو جرّب تاني.</p>') +
+      '<div class="btn-row" style="margin-top:8px">' +
+        '<button class="btn-ghost" id="voiceRetry">جرّب تاني</button>' +
+        '<button class="btn-ghost" id="voiceManual">سجّلها بإيدي</button>' +
+      '</div>');
+    var ok = document.getElementById('voiceOk');
+    if (ok) ok.addEventListener('click', function () {
+      S.txs.push({
+        id: uid(), type: p.type, cat: (S.cats[p.type === 'in' ? 'income' : 'expense'] || ['أخرى'])[0],
+        wallet: w.id, date: todayISO(), amount: p.amount, note: '', proj: '', created: Date.now()
+      });
+      save('تسجيل حركة بالصوت');
+      closeSheet(); render();
+      toast(p.type === 'in' ? 'اتسجل الدخل بالصوت' : 'اتسجل المصروف بالصوت');
+      showUndo();
+    });
+    document.getElementById('voiceRetry').addEventListener('click', function () { closeSheet(); setTimeout(voiceStart, 250); });
+    document.getElementById('voiceManual').addEventListener('click', function () {
+      closeSheet();
+      setTimeout(function () { openTxSheet(p.type); }, 250);
+      setTimeout(function () {
+        var a = document.getElementById('fAmount');
+        if (a && p.amount) a.value = String(p.amount);
+      }, 420);
+    });
+  }
+  /* خطّاف للاختبار بس */
+  window.__masareefVoice = parseVoice;
+  window.__masareefVoiceReview = voiceReview;
+  /* ================= نهاية بلوك الصوت ================= */
 
   /* ---------------- TRANSACTIONS ---------------- */
   function filteredTxs() {
@@ -3861,6 +4041,8 @@ if ('serviceWorker' in navigator) {
     } else if (act === 'goGoals') {
       if (ui.view !== 'settings') navPush();
       setTab = 'money'; ui.view = 'settings'; render(); window.scrollTo(0, 0);
+    } else if (act === 'voiceStart') {
+      voiceStart();
     } else if (act === 'addTx') {
       openTxSheet(el.dataset.type || 'out');
     } else if (act === 'editTx') {
