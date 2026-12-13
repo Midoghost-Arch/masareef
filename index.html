@@ -1602,17 +1602,17 @@ if ('serviceWorker' in navigator) {
     var list = dueRecurs(3);
     if (!list.length) return '';
     return '<section class="card">' +
-      '<div class="card-head"><h2>مستحق قريب</h2><span class="spacer"></span><span class="c">خلال ٣ أيام</span></div>' +
+      '<div class="card-head"><h2>مستحق قريب</h2><span class="spacer"></span><span class="c">فاضل ٣ أيام أو أقل</span></div>' +
       (ui.undo ? '<button class="chip-btn" data-act="undoRecur" style="background:#fff3cd;color:#7a5c05;margin-bottom:8px">تراجع عن آخر سداد/قبض</button>' : '') +
       '<div class="rows">' + list.map(function (r) {
         var d = daysUntil(r.nextDue);
         var when = d < 0 ? 'فات ' + Math.abs(d) + ' يوم' : d === 0 ? 'النهارده' : 'بعد ' + d + ' يوم';
         return '<div class="row" data-act="editRecur" data-id="' + r.id + '">' +
           '<span class="dotc" style="background:' + (r.kind === 'in' ? 'var(--green-l)' : 'var(--red-l)') + ';color:' + (r.kind === 'in' ? 'var(--green-d)' : 'var(--red)') + '">' + (r.kind === 'in' ? '↓' : '↑') + '</span>' +
-          '<span class="nm"><b>' + esc(r.name) + '</b><span>' + when + ' · ' + money(r.amount) + '</span></span>' +
-          '<button class="btn-mini" data-act="settleRecur" data-id="' + r.id + '" style="height:36px">' + (r.kind === 'in' ? 'قبض' : 'سدّد') + '</button></div>';
+          '<span class="nm"><b>' + esc(r.name) + '</b><span>' + when + ' · ' + (r.nextDue ? fmtDay(r.nextDue) + ' · ' : '') + money(r.amount) + '</span></span>' +
+          '<button class="btn-mini" data-act="settleRecur" data-id="' + r.id + '" style="height:36px;background:var(--green);color:#fff;border-color:var(--green)">' + (r.kind === 'in' ? 'قبضت' : 'دفعت') + '</button></div>';
       }).join('') + '</div>' +
-      '<p class="hint">التنبيه بيظهر ٣ أيام قبل يوم الاستحقاق ويومه.</p></section>';
+      '<p class="hint">بيظهر من ٣ أيام قبل الميعاد لحد يوم الاستحقاق. دوس «دفعت» وهو يتسجل في الخزنة.</p></section>';
   }
 
   /* ---------------- HOME ---------------- */
@@ -1672,7 +1672,7 @@ if ('serviceWorker' in navigator) {
     var list = (S.txs || []).slice().sort(function (a, b) { return txNewer(b, a) ? -1 : 1; });
     var t = list[0];
     var w = t ? walletById(t.wallet) : null;
-    var lbl = t ? ((t.cat || (t.type === 'in' ? 'دخل' : 'مصروف')) + ' · ' + (ui.hide ? '••••' : num(t.amount)) + ' ج.م' + (w ? ' · ' + w.name : '')) : 'مفيش حركات';
+    var lbl = t ? ((t.cat || (t.type === 'in' ? 'دخل' : 'مصروف')) + ' · ' + (ui.hide ? '••••' : num(t.amount)) + ' ج.م' + (w ? ' · ' + w.name : '')) : 'مفيش حاجة تتراجع';
     return '<button class="repeat-btn" data-act="undoStep"><span>تراجع</span><span class="rp-t">' + esc(lbl) + '</span><span class="rp-a">↩</span></button>';
   }
 
@@ -1819,6 +1819,7 @@ if ('serviceWorker' in navigator) {
         '<button class="btn-mini" data-act="transfer">تحويل</button>' +
         '<button class="btn-mini" data-act="addWallet">+ خزنة</button>' +
       '</div>' +
+      dueCard() +
 
       '<section class="card">' +
         '<div class="card-head"><h2>فلوس معايا حاليًا</h2><span class="spacer"></span>' +
@@ -1879,7 +1880,7 @@ if ('serviceWorker' in navigator) {
         '<p class="hint">السعر تقديري وبيتعدل بإيدك، والزكاة على المدخرات بس.</p>' +
       '</section>' +
 
-      reminderCard() + dueCard() +
+      reminderCard() +
       '<section class="card"><div class="card-head"><h2>نسخة احتياطية</h2><span class="spacer"></span>' +
           '<span class="c">بياناتك على تليفونك بس</span></div>' +
         '<button class="btn-primary" data-act="backupExport" style="height:46px;font-size:14.5px">نزّل ملف فيه كل بياناتك</button>' +
