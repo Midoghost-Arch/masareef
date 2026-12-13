@@ -1787,6 +1787,9 @@ if ('serviceWorker' in navigator) {
   function undoFixedHTML() {
     var list = (S.txs || []).slice().sort(function (a, b) { return txNewer(b, a) ? -1 : 1; });
     var t = list[0];
+    if (t && S.savedAt && (Number(t.created) || 0) < Number(S.savedAt)) {
+      return '<button class="repeat-btn" data-act="undoStep"><span>تراجع</span><span class="rp-t">الحركات دي محفوظة</span><span class="rp-a">🔒</span></button>';
+    }
     var w = t ? walletById(t.wallet) : null;
     var lbl = t ? ((t.cat || (t.type === 'in' ? 'دخل' : 'مصروف')) + ' · ' + (ui.hide ? '••••' : num(t.amount)) + ' ج.م' + (w ? ' · ' + w.name : '')) : 'مفيش حاجة تتراجع';
     return '<button class="repeat-btn" data-act="undoStep"><span>تراجع</span><span class="rp-t">' + esc(lbl) + '</span><span class="rp-a">↩</span></button>';
@@ -1796,6 +1799,7 @@ if ('serviceWorker' in navigator) {
     var list = (S.txs || []).slice().sort(function (a, b) { return txNewer(b, a) ? -1 : 1; });
     if (!list.length) { toast('مفيش حركات تتتراجع'); return; }
     var t = list[0];
+    if (S.savedAt && (Number(t.created) || 0) < Number(S.savedAt)) { toast('الحركات دي محفوظة — مش هينفع ترجع فيها'); return; }
     S.txs = S.txs.filter(function (x) { return x.id !== t.id; });
     save('تراجع عن حركة');
     render();
@@ -2016,7 +2020,10 @@ if ('serviceWorker' in navigator) {
       '<section class="card"><div class="card-head"><h2>نسخة احتياطية</h2><span class="spacer"></span>' +
           '<span class="c">بياناتك على تليفونك بس</span></div>' +
         '<button class="btn-primary" data-act="backupExport" style="height:46px;font-size:14.5px">نزّل ملف فيه كل بياناتك</button>' +
-        '<div class="btn-row" style="margin-top:8px"><button class="btn-ghost" data-act="backupImport" style="height:44px;font-size:14px">استرجع من ملف</button></div>' +
+        '<div class="btn-row" style="margin-top:8px">' +
+          '<button class="btn-ghost" data-act="backupImport" style="height:44px;font-size:14px">استرجع من ملف</button>' +
+          '<button class="btn-ghost" data-act="saveSession" style="height:44px;font-size:14px;background:var(--green-l);color:var(--green-d);border-color:#bfe8d6;font-weight:800">حفظ</button>' +
+        '</div>' +
       '</section>' +
       '<section class="card">' +
         '<div class="card-head"><h2>آخر العمليات</h2><span class="spacer"></span>' +
@@ -2850,6 +2857,7 @@ if ('serviceWorker' in navigator) {
       '<section class="card"><div class="card-head"><h2>البيانات</h2></div>' +
         '<button class="tool" data-act="refreshApp" style="border:0;padding:4px 0"><span class="ic">' + ICON.refresh + '</span><span class="b"><b>تحديث التطبيق</b><span>يعيد التحميل من غير ما يضيع أي بيانات</span></span><span class="arw">' + ICON.chev + '</span></button>' +
         '<button class="tool" data-act="backupExport" style="border:0;padding:4px 0"><span class="ic">' + ICON.dl + '</span><span class="b"><b>نزّل نسخة احتياطية</b><span>ملف فيه كل بياناتك — احفظه بره التليفون</span></span><span class="arw">' + ICON.chev + '</span></button>' +
+        '<button class="tool" data-act="saveSession" style="border:0;padding:4px 0"><span class="ic">' + ICON.dl + '</span><span class="b"><b>حفظ</b><span>يثبّت البيانات ويمسح تاريخ التراجع</span></span><span class="arw">' + ICON.chev + '</span></button>' +
         '<button class="tool" data-act="backupImport" style="border:0;padding:4px 0"><span class="ic">' + ICON.refresh + '</span><span class="b"><b>استرجع من ملف</b><span>يرجّع بياناتك من نسخة نزّلتها قبل كده</span></span><span class="arw">' + ICON.chev + '</span></button>' +
         '<button class="tool" data-act="backup" style="border:0;padding:4px 0"><span class="ic">' + ICON.key + '</span><span class="b"><b>نسخة كنص</b><span>لو التحميل مش شغال — اعرض أو الصق النص</span></span><span class="arw">' + ICON.chev + '</span></button>' +
         '<button class="tool" data-act="wipe" style="border:0;padding:12px 0 4px"><span class="ic" style="background:#fdeaea;color:var(--red)">' + ICON.trash + '</span><span class="b"><b>مسح كل البيانات</b><span>حذف نهائي من الجهاز</span></span><span class="arw">' + ICON.chev + '</span></button></section>';
@@ -4160,6 +4168,30 @@ if ('serviceWorker' in navigator) {
     }
   }
 
+  /* حفظ الجلسة: بتثبّت البيانات وتمسح تاريخ التراجع — مفيش رجوع في الخطوات دي */
+  function saveSession() {
+    var txs = (S.txs || []).length;
+    S.savedAt = Date.now();
+    saveQuiet();
+    undoStack = [];
+    prevSnapshot = JSON.stringify(S);
+    ui.undo = null;
+    clearUndo();
+    render();
+    openSheet('<h3>اتحفظت</h3>' +
+      '<p class="hint" style="margin-top:0;font-size:14.5px;line-height:1.9">بياناتك اتثبتت على تليفونك (' + txs + ' حركة).</p>' +
+      '<p class="hint" style="font-size:14px;line-height:1.9;color:var(--ink)"><b>مش هينفع ترجع في الخطوات اللي قبل الحفظ.</b> لو حصل غلط، ترجّع بياناتك من نسخة احتياطية نزّلتها قبل كده.</p>' +
+      '<div class="btn-row" style="margin-top:10px">' +
+        '<button class="btn-primary" id="saveOk">تمام</button>' +
+        '<button class="btn-ghost" id="saveBk">نزّل نسخة احتياطية</button>' +
+      '</div>');
+    var ok = document.getElementById('saveOk');
+    if (ok) ok.addEventListener('click', closeSheet);
+    var bk = document.getElementById('saveBk');
+    if (bk) bk.addEventListener('click', function () { closeSheet(); setTimeout(exportBackup, 200); });
+    toast('اتحفظت — مفيش رجوع في الخطوات دي');
+  }
+
   function startImport() {
     var inp = document.getElementById('importAny');
     if (!inp) return;
@@ -4763,6 +4795,8 @@ if ('serviceWorker' in navigator) {
       openZakatSheet();
     } else if (act === 'cats') {
       openCatsSheet();
+    } else if (act === 'saveSession') {
+      saveSession();
     } else if (act === 'backupExport') {
       exportBackup();
     } else if (act === 'backupImport') {
