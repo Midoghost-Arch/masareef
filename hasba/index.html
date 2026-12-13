@@ -96,8 +96,14 @@
     return p.join('.');
   }
   function paint() {
-    el.fa.textContent = st.a || '0';
-    el.fb.textContent = st.b || '0';
+    /* الخانات بتتعرض بأرقام مفصولة بفاصلة عشان تتقري بسرعة */
+    function show(v) {
+      if (!v) return '0';
+      if (v.charAt(v.length - 1) === '.') return fmt(num(v)) + '.';
+      return fmt(num(v));
+    }
+    el.fa.textContent = show(st.a);
+    el.fb.textContent = show(st.b);
     var A = num(st.a), B = num(st.b);
     var ok = A > 0 && B > 0;
     /* بنعرض النتيجة بس لو رقمه يخليها منطقية — عشان مفيش أرقام مالهاش معنى على الشاشة */
