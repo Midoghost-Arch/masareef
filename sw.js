@@ -1,5 +1,5 @@
 /* مصاريفي — service worker: يخلي التطبيق يفتح أوفلاين ويجيب أي تحديث جديد أول ما النت يبقى موجود */
-const CACHE = 'masareef-2026-12-13h';
+const CACHE = 'masareef-2026-12-13i';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
