@@ -1233,7 +1233,6 @@ if ('serviceWorker' in navigator) {
       S.sec = { qi: qi, salt: salt, ah: hashAns(a, salt), at: Date.now() };
       if (!S.rec) S.rec = { code: genCode(), at: Date.now() };
       save();
-      closeSheet();
       openRecShow(onDone);
     });
     document.getElementById('sqLater').addEventListener('click', function () {
@@ -1616,29 +1615,73 @@ if ('serviceWorker' in navigator) {
       '</div>';
   }
 
-  function lastTx() {
-    var best = null;
-    (S.txs || []).forEach(function (t) { if (!best || (Number(t.created) || 0) > (Number(best.created) || 0)) best = t; });
-    return best;
+  /* آخر الحركات المتكررة: حركة واحدة لكل (نوع + فئة + خزنة) */
+  function recentDistinctTxs(n) {
+    var out = [], seen = {};
+    var list = (S.txs || []).slice().sort(function (a, b) { return (Number(b.created) || 0) - (Number(a.created) || 0); });
+    for (var i = 0; i < list.length && out.length < (n || 5); i++) {
+      var t = list[i];
+      var key = t.type + '|' + (t.cat || '') + '|' + (t.wallet || '');
+      if (seen[key]) continue;
+      seen[key] = 1;
+      out.push(t);
+    }
+    return out;
   }
 
   function repeatBtnHTML() {
-    var t = lastTx();
-    if (!t) return '';
+    var list = recentDistinctTxs(5);
+    if (!list.length) return '';
+    var t = list[0];
     var w = walletById(t.wallet);
     var lbl = (t.cat || (t.type === 'in' ? 'دخل' : 'مصروف')) + ' · ' + (ui.hide ? '••••' : num(t.amount)) + ' ج.م' + (w ? ' · ' + w.name : '');
-    return '<button class="repeat-btn" data-act="repeatLast"><span>كرر آخر حركة</span><span class="rp-t">' + esc(lbl) + '</span><span class="rp-a">تسجيل</span></button>';
+    return '<button class="repeat-btn" data-act="repeatOpen"><span>كرر حركة</span><span class="rp-t">' + esc(lbl) + '</span><span class="rp-a">اختار</span></button>';
   }
 
-  function repeatLastTx() {
-    var t = lastTx();
-    if (!t) { toast('مفيش حركة تتكرر'); return; }
+  function openRepeatSheet() {
+    var list = recentDistinctTxs(5);
+    if (!list.length) { toast('مفيش حركات تتكرر'); return; }
+    var rows = list.map(function (t) {
+      var w = walletById(t.wallet);
+      var sub = [w ? w.name : 'بدون خزنة', fmtDay(t.date)].filter(Boolean).join(' · ');
+      return '<button class="tx" data-rid="' + t.id + '" style="width:100%;text-align:start;margin-bottom:8px">' +
+        '<span class="ic ' + t.type + '">' + ICON[t.type] + '</span>' +
+        '<span class="b"><b>' + esc(t.cat || (t.type === 'in' ? 'دخل' : 'مصروف')) + '</b><span>' + esc(sub) + '</span></span>' +
+        '<span class="amt ' + (t.type === 'in' ? 'pos' : 'neg') + ' num">' + (t.type === 'in' ? '+' : '−') + (ui.hide ? '••••' : num(t.amount)) + '</span>' +
+        '</button>';
+    }).join('');
+    openSheet('<h3>كرر حركة</h3>' +
+      '<p class="hint" style="margin-top:0;font-size:14px">اختار حركة من آخر اللي سجلتهم — هتتسجل بتاريخ النهارده.</p>' +
+      rows +
+      '<button class="btn-ghost" data-close="1" style="margin-top:6px">إلغاء</button>');
+    var sheet = SHEET_HOST.querySelector('.sheet');
+    sheet.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-rid]');
+      if (!b) return;
+      var id = b.dataset.rid, t = null;
+      for (var i = 0; i < S.txs.length; i++) if (S.txs[i].id === id) t = S.txs[i];
+      if (!t) return;
+      repeatTx(t);
+    });
+  }
+
+  function repeatTx(t) {
+    if (!t) return;
+    var w = walletById(t.wallet);
     S.txs.push({
       id: uid(), type: t.type, cat: t.cat, wallet: t.wallet, date: todayISO(),
       amount: Number(t.amount), note: t.note || '', created: Date.now()
     });
-    save('تكرار آخر حركة'); render();
-    toast('اتسجلت: ' + (t.cat || 'حركة') + ' · ' + num(t.amount) + ' ج.م');
+    save('تكرار حركة');
+    render();
+    openSheet('<h3>اتسجلت الحركة</h3>' +
+      '<p class="hint" style="margin-top:0;font-size:14px">' + esc(t.cat || 'حركة') + ' · ' + num(t.amount) + ' ج.م' + (w ? ' · ' + esc(w.name) : '') + ' · ' + fmtDay(todayISO()) + '</p>' +
+      '<div class="btn-row">' +
+        '<button class="btn-ghost" id="undoRepeat">تراجع</button>' +
+        '<button class="btn-primary" id="okRepeat">تمام</button>' +
+      '</div>');
+    document.getElementById('undoRepeat').addEventListener('click', function () { closeSheet(); undoLast(); });
+    document.getElementById('okRepeat').addEventListener('click', function () { closeSheet(); });
   }
 
   function homeHTML() {
@@ -2702,7 +2745,7 @@ if ('serviceWorker' in navigator) {
 
     var sheet = SHEET_HOST.querySelector('.sheet');
     var addW = document.getElementById('addWalFromTx');
-    if (addW) addW.addEventListener('click', function () { closeSheet(); openWalletSheet(null); });
+    if (addW) addW.addEventListener('click', function () { openWalletSheet(null); });
     sheet.addEventListener('click', function (e) {
       var t = e.target.closest('[data-t]');
       if (t) {
@@ -3360,7 +3403,7 @@ if ('serviceWorker' in navigator) {
       save(); closeSheet(); toast('تم تغيير الرقم السري');
     });
     var pr = document.getElementById('pinRec');
-    if (pr) pr.addEventListener('click', function () { closeSheet(); openRecShow(); });
+    if (pr) pr.addEventListener('click', function () { openRecShow(); });
   }
 
   /* ---------------- events ---------------- */
@@ -3543,8 +3586,8 @@ if ('serviceWorker' in navigator) {
       toast('اتقفل');
     } else if (act === 'deposit') {
       openDepositSheet(el.dataset.wallet || '');
-    } else if (act === 'repeatLast') {
-      repeatLastTx();
+    } else if (act === 'repeatOpen') {
+      openRepeatSheet();
     } else if (act === 'bioToggle') {
       if (!bioSupported()) { toast('المتصفح ده مش بيدعم قفل البصمة'); return; }
       if (bioEnabled()) {
