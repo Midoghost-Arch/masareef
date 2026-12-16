@@ -608,10 +608,14 @@ table.rt tfoot td{border-bottom:0;font-weight:700;padding-top:10px}
 }
 #msChat .ch-top .ch-ic{width:32px;height:32px;border-radius:11px;background:rgba(255,255,255,.18);display:grid;place-items:center}
 #msChat .ch-top .ch-ic svg{width:18px;height:18px}
-#msChat .ch-top b{font-size:16px;font-weight:800}
+#msChat .ch-top b{font-size:16px;font-weight:800;flex:0 0 auto;white-space:nowrap}
 #msChat .ch-top i{font-style:normal;font-size:11.5px;opacity:.9;margin-inline-start:2px}
 #msChat .ch-x{margin-inline-start:auto;width:36px;height:36px;border-radius:11px;background:rgba(255,255,255,.18);display:grid;place-items:center;color:#fff;flex:0 0 auto}
 #msChat .ch-x svg{width:18px;height:18px}
+#msChat .ch-quick{display:flex;align-items:center;gap:9px;padding:9px 12px;background:#fff;border-bottom:1px solid var(--line);flex:0 0 auto}
+#msChat .ch-quick button{display:flex;align-items:center;gap:6px;background:var(--green);color:#fff;border-radius:999px;padding:8px 14px;font-size:13.5px;font-weight:800;flex:0 0 auto}
+#msChat .ch-quick span{font-size:11.5px;color:var(--muted)}
+#msChat .ch-lt{white-space:nowrap}
 #msChat .ch-body{flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 12px 6px;display:flex;flex-direction:column;gap:9px}
 #msChat .ch-b{max-width:87%;padding:10px 13px;border-radius:15px;font-size:15px;line-height:1.65;white-space:pre-wrap;word-break:break-word;box-shadow:0 1px 2px rgba(15,31,26,.05)}
 #msChat .ch-b.bot{background:#fff;border:1px solid var(--line);align-self:flex-start;border-start-start-radius:6px;color:var(--ink)}
@@ -638,7 +642,14 @@ table.rt tfoot td{border-bottom:0;font-weight:700;padding-top:10px}
 #msChat .ch-ok{background:var(--green);color:#fff}
 #msChat .ch-no{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
 #msChat .ch-act-done{height:42px;display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--green-d)}
-#msChat .ch-logbtn{background:rgba(255,255,255,.18);color:#fff;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;margin-inline-start:6px}
+#msChat .ch-logbtn{background:rgba(255,255,255,.18);color:#fff;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;margin-inline-start:6px;flex:0 0 auto;white-space:nowrap}
+@media (max-width:400px){
+  #msChat .ch-top{gap:6px;padding-inline:10px}
+  #msChat .ch-top b{font-size:13.5px}
+  #msChat .ch-top .ch-ic{width:28px;height:28px;border-radius:9px}
+  #msChat .ch-logbtn{padding:5px 8px;font-size:11px;margin-inline-start:4px}
+  #msChat .ch-x{width:30px;height:30px;margin-inline-start:4px!important}
+}
 #msChat .ch-log{position:absolute;inset:0;background:var(--bg);z-index:6;display:flex;flex-direction:column}
 #msChat .ch-log.hidden{display:none!important}
 #msChat .ch-logtop{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:var(--green);color:#fff}
@@ -5074,8 +5085,8 @@ if ('serviceWorker' in navigator) {
   var GEM_TEXT_MODELS = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'];
   var GEM_TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
   var GEM_TTS_VOICE = 'Achird';
-  var TTS_STYLE = 'اتكلم بالمصري، بنبرة ودودة وطبيعية، سرعة عادية وسريعة شوية، زي صاحب بيكلم صاحبه — مش قراءة رسمية ولا نبرة إخبارية.';
-  var ttsQuotaWarned = 0;
+  var TTS_GAP = 5000;          /* أقل مدة بين طلبين صوت */
+  var TTS_CACHE_MAX = 6;       /* كام رد محفوظ بصوته */
   var CHAT_TOOLS = [{
     functionDeclarations: [
       {
@@ -5183,6 +5194,7 @@ if ('serviceWorker' in navigator) {
     '<circle cx="38.6" cy="27.4" r="3.1" fill="#fff" opacity=".2"/>' +
     '<path d="M15.4 30.2c2.4 3.7 5.5 5.6 8.6 5.6s6.2-1.9 8.6-5.6" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/>' +
   '</svg>';
+  var CHAT_WAL_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;vertical-align:-2px"><rect x="2.5" y="6" width="19" height="13" rx="3"/><path d="M2.5 10h19"/><path d="M16.5 14.5h1.5"/></svg>';
   var CHAT_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg>';
   var CHAT_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.7 8.7 0 0 1-3.9-.9L4 21l1.4-4.1A8.5 8.5 0 0 1 12.5 3 8.5 8.5 0 0 1 21 11.5z"/></svg>';
   var CHAT_KB = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2.4"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7.5 14h9"/></svg>';
@@ -5397,7 +5409,7 @@ if ('serviceWorker' in navigator) {
         tools: CHAT_TOOLS,
         generationConfig: { temperature: 0.2, maxOutputTokens: 500 }
       };
-      if (think) p.generationConfig.thinkingConfig = { thinkingBudget: 0 };
+      if (think) p.generationConfig.thinkingConfig = { thinkingLevel: 'low' };
       return p;
     }
     function next() {
@@ -5476,7 +5488,7 @@ if ('serviceWorker' in navigator) {
         if (settled) return null;
         if (r.status !== 200) {
           return r.text().then(function (raw) {
-            bad(r.status, raw, (r.status === 404 || r.status === 429 || r.status >= 500));
+            bad(r.status, raw, (r.status === 400 || r.status === 404 || r.status === 429 || r.status >= 500));
           });
         }
         if (r.body && r.body.getReader) {
@@ -5537,63 +5549,97 @@ if ('serviceWorker' in navigator) {
     new Uint8Array(buf).set(pcm, 44);
     return new Blob([buf], { type: 'audio/wav' });
   }
+  function ttsHash(t) {
+    var h = 5381, i;
+    for (i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+    return 'h' + h.toString(36) + 'x' + t.length;
+  }
+  function ttsCacheGet(t) {
+    try { return LS ? (LS.getItem('masareef.tts.' + ttsHash(t)) || '') : ''; } catch (e) { return ''; }
+  }
+  function ttsCachePut(t, b64, mime) {
+    try {
+      if (!LS || !b64) return;
+      if (b64.length > 400000) return;
+      var k = ttsHash(t), idx = [];
+      try { idx = JSON.parse(LS.getItem('masareef.tts.idx') || '[]'); } catch (e) { idx = []; }
+      if (Object.prototype.toString.call(idx) !== '[object Array]') idx = [];
+      if (idx.indexOf(k) < 0) idx.push(k);
+      while (idx.length > TTS_CACHE_MAX) { var old = idx.shift(); try { LS.removeItem('masareef.tts.' + old); } catch (e) { } }
+      LS.setItem('masareef.tts.' + k, JSON.stringify({ d: b64, m: mime || 'audio/wav' }));
+      LS.setItem('masareef.tts.idx', JSON.stringify(idx));
+    } catch (e) { }
+  }
+  function ttsCanAsk() {
+    var last = 0;
+    try { last = Number(gemGet('masareef.tts.last') || 0) || 0; } catch (e) { last = 0; }
+    return (Date.now() - last) >= TTS_GAP;
+  }
+  function ttsQuotaNote() {
+    try {
+      var today = todayISO();
+      if (gemGet('masareef.tts.warned') === today) return;
+      gemSet('masareef.tts.warned', today);
+      chatPush('bot', 'صوت جوجل مش متاح دلوقتي (الكوتا خلصت) — هكمّل بالصوت العادي، وجرّب تاني بعد شوية.', true);
+    } catch (e) { }
+  }
+  function ttsPlay(b64, mime, t, cache) {
+    try {
+      var u = URL.createObjectURL(pcmWavBlob(b64, mime || 'audio/wav'));
+      var a = chatAudio();
+      if (!a) { speakLocal(t); return; }
+      a.volume = 1;
+      a.src = u;
+      convSpeaking = convOn;
+      a.onerror = function () { convAfterSpeak(); speakLocal(t); };
+      a.onended = function () { convAfterSpeak(); };
+      var pr = a.play();
+      if (pr && pr.catch) pr.catch(function () { convAfterSpeak(); speakLocal(t); });
+      if (cache) ttsCachePut(t, b64, mime);
+    } catch (e) { speakLocal(t); }
+  }
   function chatSpeak(text) {
     var t = String(text || '').replace(/\s+/g, ' ').trim();
     if (!t) return;
-    if (!chatHasKey()) return;
-    var ti = 0, styled = true;
-    function fallbackOnce() { try { speakLocal(t); } catch (e) { } }
-    function quotaOut() {
-      if (!ttsQuotaWarned) {
-        ttsQuotaWarned = 1;
-        try { chatPush('bot', 'كوتا الصوت خلصت دلوقتي — استنى دقيقة وجرّب تاني. الرد النصي شغال عادي.', true); } catch (e) { }
+    var hit = ttsCacheGet(t);
+    if (hit) {
+      try {
+        var o = JSON.parse(hit);
+        if (o && o.d) { ttsPlay(o.d, o.m, t, false); return; }
+      } catch (e) { }
+    }
+    if (!chatHasKey()) { speakLocal(t); return; }
+    if (!ttsCanAsk()) { speakLocal(t); return; }
+    gemSet('masareef.tts.last', String(Date.now()));
+    var model = GEM_TTS_MODELS[0];
+    var payload = {
+      contents: [{ parts: [{ text: t.slice(0, 500) }] }],
+      generationConfig: {
+        responseModalities: ['AUDIO'],
+        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: GEM_TTS_VOICE } } }
       }
-      fallbackOnce();
-    }
-    function ttsNext() {
-      if (ti >= GEM_TTS_MODELS.length) { fallbackOnce(); return; }
-      var model = GEM_TTS_MODELS[ti++];
-      var speech = { voiceConfig: { prebuiltVoiceConfig: { voiceName: GEM_TTS_VOICE } } };
-      if (styled) { try { speech.styleInstructions = TTS_STYLE; } catch (e) { } }
-      var payload = {
-        contents: [{ parts: [{ text: t.slice(0, 500) }] }],
-        generationConfig: { responseModalities: ['AUDIO'], speechConfig: speech }
-      };
-      var x = new XMLHttpRequest();
-      x.open('POST', GEM_API + '/models/' + model + ':generateContent', true);
-      x.setRequestHeader('Content-Type', 'application/json');
-      try { x.setRequestHeader('x-goog-api-key', gemKey()); } catch (e) { }
-      x.timeout = 30000;
-      x.onload = function () {
-        if (x.status === 429) { quotaOut(); return; }
-        if (x.status === 400 && styled) { styled = false; ti = Math.max(0, ti - 1); ttsNext(); return; }
-        if (x.status !== 200) { ttsNext(); return; }
-        var b64 = '', mime = '';
-        try {
-          var d = JSON.parse(x.responseText || '{}');
-          var parts = (((d.candidates || [])[0] || {}).content || {}).parts || [];
-          for (var i = 0; i < parts.length; i++) {
-            if (parts[i].inlineData && parts[i].inlineData.data) { b64 = parts[i].inlineData.data; mime = parts[i].inlineData.mimeType || ''; }
-          }
-        } catch (e) { }
-        if (!b64) { ttsNext(); return; }
-        try {
-          var u = URL.createObjectURL(pcmWavBlob(b64, mime));
-          var a = chatAudio();
-          if (!a) { fallbackOnce(); return; }
-          a.volume = 1;
-          a.src = u;
-          convSpeaking = convOn;
-          a.onerror = function () { convAfterSpeak(); fallbackOnce(); };
-          a.onended = function () { convAfterSpeak(); };
-          var pr = a.play();
-          if (pr && pr.catch) pr.catch(function () { convAfterSpeak(); fallbackOnce(); });
-        } catch (e) { fallbackOnce(); }
-      };
-      x.onerror = x.ontimeout = function () { fallbackOnce(); };
-      try { x.send(JSON.stringify(payload)); } catch (e) { fallbackOnce(); }
-    }
-    ttsNext();
+    };
+    var x = new XMLHttpRequest();
+    x.open('POST', GEM_API + '/models/' + model + ':generateContent', true);
+    x.setRequestHeader('Content-Type', 'application/json');
+    try { x.setRequestHeader('x-goog-api-key', gemKey()); } catch (e) { }
+    x.timeout = 30000;
+    x.onload = function () {
+      if (x.status === 429) { ttsQuotaNote(); speakLocal(t); return; }
+      if (x.status !== 200) { speakLocal(t); return; }
+      var b64 = '', mime = '';
+      try {
+        var d = JSON.parse(x.responseText || '{}');
+        var parts = (((d.candidates || [])[0] || {}).content || {}).parts || [];
+        for (var i = 0; i < parts.length; i++) {
+          if (parts[i].inlineData && parts[i].inlineData.data) { b64 = parts[i].inlineData.data; mime = parts[i].inlineData.mimeType || ''; }
+        }
+      } catch (e) { }
+      if (!b64) { speakLocal(t); return; }
+      ttsPlay(b64, mime, t, true);
+    };
+    x.onerror = x.ontimeout = function () { speakLocal(t); };
+    try { x.send(JSON.stringify(payload)); } catch (e) { speakLocal(t); }
   }
 
   function chatBody() { return document.getElementById('chBody'); }
@@ -5758,7 +5804,7 @@ if ('serviceWorker' in navigator) {
     if (bar) bar.classList.toggle('hidden', !on);
     if (inp) inp.classList.toggle('hidden', !!on);
     var lt = document.querySelector('#chListen .ch-lt');
-    if (lt) lt.textContent = convOn ? 'بسمعك… اتكلم (المحادثة شغالة)' : 'بتسمعك… اتكلّم';
+    if (lt) lt.textContent = convOn ? 'بسمعك… اتكلم' : 'بتسمعك… اتكلّم';
     var mic = document.getElementById('chMic');
     if (mic) mic.classList.toggle('rec', !!on);
     chatFit();
@@ -6159,6 +6205,10 @@ if ('serviceWorker' in navigator) {
         '<span class="ch-lt">بتسمعك… اتكلّم</span>' +
         '<button class="ch-lb" type="button" id="chListenKb" aria-label="اكتب بدل الكلام">' + CHAT_KB + '</button>' +
       '</div>' +
+      '<div class="ch-quick" id="chQuick">' +
+        '<button type="button" id="chWalBtn2">' + CHAT_WAL_ICO + ' المحافظ</button>' +
+        '<span>افتح شاشة المحافظ على طول</span>' +
+      '</div>' +
       '<div class="ch-body" id="chBody"></div>' +
       '<div class="ch-log hidden" id="chLogPanel">' +
         '<div class="ch-logtop">' +
@@ -6195,7 +6245,10 @@ if ('serviceWorker' in navigator) {
 
     document.getElementById('chClose').addEventListener('click', function () { chatClose(); });
     document.getElementById('chLogBtn').addEventListener('click', function () { try { chatShowLog(); } catch (e) { } });
-    document.getElementById('chWalBtn').addEventListener('click', function () { try { chatGoScreen('wallets'); } catch (e) { } });
+    var wb1 = document.getElementById('chWalBtn');
+    if (wb1) wb1.addEventListener('click', function () { try { chatGoScreen('wallets'); } catch (e) { } });
+    var wb2 = document.getElementById('chWalBtn2');
+    if (wb2) wb2.addEventListener('click', function () { try { chatGoScreen('wallets'); } catch (e) { } });
     document.getElementById('chLogBack').addEventListener('click', function () {
       try { document.getElementById('chLogPanel').classList.add('hidden'); } catch (e) { }
     });
@@ -6300,7 +6353,7 @@ if ('serviceWorker' in navigator) {
   }
 
   /* ---------------- نسخة التطبيق + التحديث المضمون ---------------- */
-  var APP_V = '2026-12-16-18';
+  var APP_V = '2026-12-16-19';
   function msCheckVersion() {
     try {
       var x = new XMLHttpRequest();
