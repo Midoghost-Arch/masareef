@@ -60,7 +60,7 @@ input,select,textarea{font-family:inherit;font-size:16px;color:var(--ink)}
 .top-actions{margin-inline-start:auto;display:flex;gap:8px}
 .icon-btn{width:42px;height:42px;border-radius:14px;background:#fff;box-shadow:var(--shadow);display:grid;place-items:center}
 .icon-btn svg{width:20px;height:20px}
-#view{flex:1;padding:4px 14px 136px;display:flex;flex-direction:column;gap:14px;max-width:560px;width:100%;margin:0 auto}
+#view{flex:1;padding:4px 14px 104px;display:flex;flex-direction:column;gap:14px;max-width:560px;width:100%;margin:0 auto}
 #tabbar{
   position:fixed;inset-inline:0;bottom:0;z-index:30;background:rgba(255,255,255,.96);
   backdrop-filter:blur(12px);border-top:1px solid var(--line);
@@ -583,66 +583,6 @@ table.rt tfoot td{border-bottom:0;font-weight:700;padding-top:10px}
 .bar i{display:block;height:100%;background:var(--green)}
 .lock-bio{margin:2px 0 10px;background:var(--green-l);color:var(--green-d);border:1px solid #bfe8d6;border-radius:14px;height:46px;padding:0 22px;font-family:inherit;font-size:15px;font-weight:700}
 .lock-bio:disabled{opacity:.6}
-/* ---------- المساعد (شات) ---------- */
-#msChatFab{
-  position:fixed;inset-inline-start:14px;bottom:calc(78px + env(safe-area-inset-bottom));
-  z-index:85;width:52px;height:52px;border-radius:50%;background:var(--green);color:#fff;
-  display:grid;place-items:center;border:2px solid rgba(255,255,255,.8);
-  box-shadow:0 8px 20px rgba(0,168,107,.34);
-  animation:fabBreathe 3.6s ease-in-out infinite;
-}
-#msChatFab:active{animation:none;transform:scale(.94)}
-#msChatFab svg{width:30px;height:30px}
-#msChatFab .fab-eyes{transform-box:fill-box;transform-origin:center;animation:fabBlink 4.2s ease-in-out infinite}
-@keyframes fabBreathe{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
-@keyframes fabBlink{0%,90%,100%{transform:scaleY(1)}93%,95%{transform:scaleY(.12)}97%{transform:scaleY(1)}}
-@media (prefers-reduced-motion: reduce){#msChatFab{animation:none}#msChatFab .fab-eyes{animation:none}}
-#msChat{
-  position:fixed;inset:0;z-index:200;background:var(--bg);
-  display:flex;flex-direction:column;height:100%;overscroll-behavior:contain;
-}
-#msChat.hidden{display:none!important}
-#msChat .ch-top{
-  background:var(--green);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 11px;
-  display:flex;align-items:center;gap:9px;flex:0 0 auto;
-}
-#msChat .ch-top .ch-ic{width:32px;height:32px;border-radius:11px;background:rgba(255,255,255,.18);display:grid;place-items:center}
-#msChat .ch-top .ch-ic svg{width:18px;height:18px}
-#msChat .ch-top b{font-size:16px;font-weight:800}
-#msChat .ch-top i{font-style:normal;font-size:11.5px;opacity:.9;margin-inline-start:2px}
-#msChat .ch-x{margin-inline-start:auto;width:36px;height:36px;border-radius:11px;background:rgba(255,255,255,.18);display:grid;place-items:center;color:#fff;flex:0 0 auto}
-#msChat .ch-x svg{width:18px;height:18px}
-#msChat .ch-body{flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 12px 6px;display:flex;flex-direction:column;gap:9px}
-#msChat .ch-b{max-width:87%;padding:10px 13px;border-radius:15px;font-size:15px;line-height:1.65;white-space:pre-wrap;word-break:break-word;box-shadow:0 1px 2px rgba(15,31,26,.05)}
-#msChat .ch-b.bot{background:#fff;border:1px solid var(--line);align-self:flex-start;border-start-start-radius:6px;color:var(--ink)}
-#msChat .ch-b.me{background:var(--green);color:#fff;align-self:flex-end;border-start-end-radius:6px}
-#msChat .ch-b.think{color:var(--muted);font-size:14px}
-#msChat .ch-foot{
-  flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:9px 12px calc(9px + env(safe-area-inset-bottom));
-  background:#fff;border-top:1px solid var(--line);
-}
-#msChat .ch-foot input{flex:1 1 auto;min-width:0;height:44px;border:1px solid var(--line);border-radius:14px;padding:0 13px;background:var(--bg)}
-#msChat .ch-foot input:focus{outline:none;border-color:var(--green)}
-#msChat .ch-mic{width:44px;height:44px;flex:0 0 auto;border-radius:14px;background:var(--green-l);color:var(--green-d);display:grid;place-items:center}
-#msChat .ch-mic svg{width:21px;height:21px}
-#msChat .ch-mic.rec{background:var(--red);color:#fff}
-#msChat .ch-send{height:44px;flex:0 0 auto;padding:0 16px;border-radius:14px;background:var(--green);color:#fff;font-weight:800;font-size:14.5px}
-#msChat .ch-send:disabled{opacity:.55}
-#msChat .ch-listen{
-  display:flex;align-items:center;gap:10px;padding:10px 12px;background:#fff;border-bottom:1px solid var(--line);flex:0 0 auto;
-}
-#msChat .ch-listen.hidden{display:none!important}
-#msChat .ch-lb{width:38px;height:38px;flex:0 0 auto;border-radius:12px;background:var(--bg);color:var(--ink);display:grid;place-items:center;border:1px solid var(--line)}
-#msChat .ch-lb svg{width:19px;height:19px}
-#msChat .ch-lt{font-weight:700;font-size:14.5px;color:var(--green-d)}
-#msChat .ch-wave{display:flex;align-items:center;gap:3px;height:22px;margin-inline-start:auto}
-#msChat .ch-wave i{width:4px;border-radius:2px;background:var(--green);animation:chw .9s ease-in-out infinite}
-#msChat .ch-wave i:nth-child(1){height:8px;animation-delay:0s}
-#msChat .ch-wave i:nth-child(2){height:16px;animation-delay:.15s}
-#msChat .ch-wave i:nth-child(3){height:11px;animation-delay:.3s}
-#msChat .ch-wave i:nth-child(4){height:18px;animation-delay:.45s}
-@keyframes chw{0%,100%{transform:scaleY(.55)}50%{transform:scaleY(1)}}
-
 </style>
 <link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#00a86b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="مصاريفي">
 <script>
@@ -1328,12 +1268,6 @@ if ('serviceWorker' in navigator) {
   function navPush() { navDepth++; try { history.pushState({ ms: navDepth }, ''); } catch (e) { } }
   function navPop() { if (navDepth > 0) { navDepth--; skipPop++; try { history.back(); } catch (e) { skipPop--; } } }
   function navCloseTop() {
-    var chEl = document.getElementById('msChat');
-    if (chEl && !chEl.classList.contains('hidden')) {
-      chEl.classList.add('hidden');
-      try { chatMicStop(); } catch (e) { }
-      return true;
-    }
     if (typeof SHEET_HOST !== 'undefined' && SHEET_HOST && SHEET_HOST.innerHTML) { SHEET_HOST.innerHTML = ''; return true; }
     if (ui.view === 'settings') { ui.view = 'home'; render(); window.scrollTo(0, 0); return true; }
     return false;
@@ -1571,12 +1505,6 @@ if ('serviceWorker' in navigator) {
   }
 
   function showLock() {
-    try {
-      var fEl = document.getElementById('msChatFab');
-      if (fEl) fEl.classList.add('hidden');
-      var cEl = document.getElementById('msChat');
-      if (cEl) { cEl.classList.add('hidden'); chatMicStop(); }
-    } catch (e) { }
     if (typeof SHEET_HOST !== 'undefined' && SHEET_HOST) SHEET_HOST.innerHTML = '';
     if (navDepth > 0) { skipPop += navDepth; try { history.go(-navDepth); } catch (e) { } }
     navDepth = 0;
@@ -1616,7 +1544,6 @@ if ('serviceWorker' in navigator) {
   }
   function hideLock() {
     document.getElementById('lock').classList.add('hidden');
-    try { chatMountFab(); } catch (e) { /* الشات لو وقع التطبيق بيفضل شغال */ }
     var uh2 = document.getElementById('undoHost');
     if (uh2) uh2.classList.remove('hidden');
     document.getElementById('main').classList.remove('hidden');
@@ -1780,7 +1707,7 @@ if ('serviceWorker' in navigator) {
     return '<button class="mic-top" data-act="voiceStart" aria-label="سجّل بالصوت" title="سجّل بالصوت">' + ICON.mic + '</button>';
   }
   function topRowHTML() {
-    return '<div class="toprow" style="padding-top:0">' + monthPicker() + '</div>';
+    return '<div class="toprow" style="padding-top:0">' + monthPicker() + voiceTopBtn() + '</div>';
   }
 
   function monthPicker() {
@@ -3012,7 +2939,8 @@ if ('serviceWorker' in navigator) {
 
   function settingsHTML() {
     var tabs = [['money', 'الفلوس'], ['account', 'حسابي'], ['alerts', 'بلاطة والتنبيهات']];
-    return '<div class="page-head"><button class="icon-btn" data-act="goHome" aria-label="رجوع">' + ICON.chevL + '</button><h1>الإعدادات</h1><span class="spacer"></span></div>' +
+    return '<div class="page-head"><button class="icon-btn" data-act="goHome" aria-label="رجوع">' + ICON.chevL + '</button><h1>الإعدادات</h1><span class="spacer"></span>' +
+      voiceTopBtn() + '</div>' +
       '<div class="seg3">' + tabs.map(function (t) {
         return '<button class="' + (setTab === t[0] ? 'on' : '') + '" data-act="setTab" data-tab="' + t[0] + '">' + t[1] + '</button>';
       }).join('') + '</div>' +
@@ -3381,6 +3309,7 @@ if ('serviceWorker' in navigator) {
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 2px 2px">' +
         '<h2 class="rpt-h" style="margin:0">تقرير ' + fmtMonth(m) + (closed ? ' <span class="tag">مقفول</span>' : '') + '</h2>' +
         '<input type="month" id="fm" data-filter="month" value="' + esc(m) + '" style="width:auto;font-family:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:#fff">' +
+        voiceTopBtn() +
       '</div>' +
 
       '<h2 class="rpt-h">الشركات</h2>' +
@@ -5020,360 +4949,6 @@ if ('serviceWorker' in navigator) {
   });
 
   window.addEventListener('resize', function () { if (EMBEDDED) postHeight(); });
-
-  /* ================================================================
-     المساعد — شات بيجاوب من بياناتك اللي في التطبيق
-     كل حاجة هنا معزولة: أي خطأ بيتلبّع والتطبيق الأساسي بيفضل شغال
-     ================================================================ */
-  var CHAT_KEY = 'masareef.chat.v1';
-  var ASSIST_NAME = 'مصاريفي';   /* اسم المساعد — بيتغير من هنا وبس */
-  var ASSIST_URL = '';           /* لينك الـWorker بتاع جوجل — يتحط هنا لما يجهز */
-  var CHAT_FACE = '<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="15" fill="#00a86b"/><circle cx="17.6" cy="20" r="3.2" fill="#fff"/><circle cx="30.4" cy="20" r="3.2" fill="#fff"/><path d="M16.4 29.2c2.2 3.5 5 5.2 7.6 5.2s5.4-1.7 7.6-5.2" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/></svg>';
-  var CHAT_FACE_R = '<svg viewBox="0 0 48 48" aria-hidden="true"><g class="fab-eyes"><circle cx="17.6" cy="20" r="3.3" fill="#fff"/><circle cx="30.4" cy="20" r="3.3" fill="#fff"/></g><path d="M16.2 29c2.3 3.6 5.1 5.4 7.8 5.4s5.5-1.8 7.8-5.4" fill="none" stroke="#fff" stroke-width="3.3" stroke-linecap="round"/></svg>';
-  var CHAT_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg>';
-  var CHAT_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.7 8.7 0 0 1-3.9-.9L4 21l1.4-4.1A8.5 8.5 0 0 1 12.5 3 8.5 8.5 0 0 1 21 11.5z"/></svg>';
-  var CHAT_KB = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2.4"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7.5 14h9"/></svg>';
-
-  function chatRead() {
-    try {
-      if (!LS) return [];
-      var raw = LS.getItem(CHAT_KEY);
-      if (!raw) return [];
-      var d = JSON.parse(raw);
-      return Object.prototype.toString.call(d) === '[object Array]' ? d : [];
-    } catch (e) { return []; }
-  }
-  function chatWrite(list) {
-    try { if (LS) LS.setItem(CHAT_KEY, JSON.stringify(list.slice(-60))); } catch (e) { }
-  }
-  function chatUser() {
-    try {
-      var n = String((S.profile && S.profile.name) || '').trim();
-      if (n) return n.split(/\s+/)[0];
-    } catch (e) { }
-    return 'محمود';
-  }
-
-  /* ---------- الردود: كل رقم هنا جاي من بياناتك، مفيش اختراع ---------- */
-  function chatAnswer(q) {
-    var s = ' ' + voiceNorm(q).replace(/[؟?.,!،]/g, ' ').replace(/\s+/g, ' ') + ' ';
-    var m = thisMonth(), mt = monthTotals(m), li = monthLeftInfo(), du = monthDuesInfo(m);
-    var wallets = S.wallets || [], txs = S.txs || [];
-    function has(re) { return re.test(s); }
-    var wHit = null, i, nm;
-    for (i = 0; i < wallets.length; i++) {
-      nm = voiceNorm(wallets[i].name || '').replace(/\s+/g, ' ').trim();
-      if (nm && nm.length > 1 && s.indexOf(nm) > -1) { wHit = wallets[i]; break; }
-    }
-    var byCat = {}, expN = 0;
-    for (i = 0; i < txs.length; i++) {
-      var t = txs[i];
-      if (String(t.date).slice(0, 7) !== m || t.type !== 'out') continue;
-      var cc = t.cat || 'أخرى';
-      byCat[cc] = (byCat[cc] || 0) + (Number(t.amount) || 0);
-      expN++;
-    }
-    var topCat = null;
-    for (var k in byCat) if (byCat.hasOwnProperty(k) && (topCat === null || byCat[k] > byCat[topCat])) topCat = k;
-
-    /* عن التطبيق نفسه */
-    if (has(/اسمك|انت مين|مين انت|بتاع مين|مين معايا/))
-      return 'أنا ' + ASSIST_NAME + '، مساعدك في التطبيق. بشوف أرقامك اللي مسجلها هنا وبجاوبك منها.';
-    if (has(/مميزات|بتعمل ايه|بتعرف تعمل|ايه اللي في التطبيق|ايه امكانيات|البرو/))
-      return 'التطبيق فيه:\n• الرئيسية: أرصدة الخزن وأرقام الشهر\n• العمليات: كل الحركات مع بحث وتصفية\n• التزامات: الأقساط والاشتراكات والدخل الثابت\n• أدوات: الأسعار، عدّ الفلوس، حِوّل، آلة حاسبة\n• التقرير: تقرير الشهر ومقارنة بالشهر اللي فات\n• تحت البلاطة: تحجز مبلغ من خزنة\n• الزكاة على مدخراتك\n• نسخة احتياطية تنزّلها وتسترجعها\n• قفل برقم سري أو بصمة\n• تسجيل حركة بالكلام';
-    if (has(/ازاي اضيف حركه|اضيف مصروف|اسجل مصروف|ازاي اسجل|اضيف دخل/))
-      return 'من الرئيسية: دوس «− فلوس طلعت» للمصروف أو «+ فلوس دخلت» للدخل، اكتب المبلغ، اختار التصنيف والخزنة، وبعدين حفظ.';
-    if (has(/ازاي.*خزنه|اضيف خزنه|خزنه جديده/))
-      return 'من الرئيسية: دوس «+ خزنة»، اكتب اسمها (كاش، إنستاباي، بنك) والرصيد اللي فيها.';
-    if (has(/تحويل|احول|انقل/))
-      return 'من الرئيسية: دوس «تحويل»، اختار من خزنة لخزنة واكتب المبلغ. الرصيد بيتنقل من غير ما يتسجل مصروف.';
-    if (has(/تحت البلاطه|احجز مبلغ|محجوز/))
-      return 'تحت البلاطة: تحجز مبلغ من خزنة من غير ما يتحسب مصروف. من الرئيسية دوس «حط تحت البلاطة»، والمبلغ بيتشال من المتاح ويفضل محسوب في مدخراتك.';
-    if (has(/ازاي.*(نسخه احتياطيه|باك اب|احفظ بياناتي|استرجع)/) || has(/نسخه احتياطيه|باك اب/))
-      return 'النسخة الاحتياطية في الإعدادات (زرار الترس): «نزّل ملف فيه كل بياناتك» بيحفظ ملف على تليفونك، و«استرجع من ملف» بيرجّع البيانات منه.';
-    if (has(/بصمه|رقم سري|اقفل التطبيق|قفل التطبيق|باسورد/))
-      return 'القفل من الإعدادات: تقدر تحط رقم سري ٤ أرقام، وتفعّل فتح ببصمة الإصبع. زرار القفل فوق بيقفل التطبيق على طول.';
-    if (has(/تقرير|اطلع تقرير|تقرير الشهر/))
-      return 'التقرير في تاب «التقرير» تحت: بيوريك دخل ومصروف الشهر، مقارنة بالشهر اللي فات، وأكتر بنود الصرف. تقدر تنزله صورة أو تطبعه.';
-    if (has(/ازاي.*(امسح|احذف)|تراجع|غلطت/))
-      return 'لو غلطت في حركة: افتحها من العمليات وامسحها، أو دوس «تراجع» اللي بيظهر تحت بعد أي تعديل — بيرجّع آخر خطوة.';
-    if (has(/زكا/))
-      return chatZakat();
-    if (has(/دهب|ذهب|جرام/))
-      return chatGold();
-    if (has(/سعر الدولار|الاسعار|سعر الدهب النهارده|اسعار/))
-      return 'الأسعار في تاب «أدوات» ← «الأسعار»: الدهب والدولار، وبتتحدث لما يكون فيه نت. اللي بيتحفظ بيفضل ظاهر من غير نت.';
-    if (has(/ازاي.*(صوت|اتكلم|اسجل بالكلام)|المايك|بالكلام/))
-      return 'فيه زرار المايك فوق في الهيدر. دوسه واتكلم: «صرفت ٢٠٠ على أكل من كاش» وهو يفهم ويوريك المراجعة قبل الحفظ.';
-
-    /* الفلوس */
-    if (has(/كام معايا|معايا كام|عندي كام|الرصيد|رصيدي|فلوسي|اجمالي|مجموع/)) return chatBalance();
-    if (wHit && has(/كام|فيه|رصيد|فلوس/)) return 'خزنة ' + wHit.name + ' فيها ' + egp(walletBalance(wHit)) + '.';
-    if (has(/صرفت|مصاريف|مصروف/)) {
-      if (!expN) return 'الشهر ده لسه مفيش مصاريف مسجلة.';
-      var r1 = 'الشهر ده صرفت ' + egp(mt.expense) + ' في ' + expN + (expN === 1 ? ' حركة.' : ' حركة.');
-      if (topCat) r1 += '\nأكتر حاجة: ' + topCat + ' بـ' + egp(byCat[topCat]) + '.';
-      return r1;
-    }
-    if (has(/دخل|قبضت|استلمت|وارد|كسبت/))
-      return mt.income ? 'الشهر ده دخلك ' + egp(mt.income) + '، وصافي الشهر ' + egp(mt.net) + '.' : 'الشهر ده لسه مفيش دخل مسجل.';
-    if (has(/اكتر|اكبر|اعلي|اغلب/) && has(/تصنيف|بند|فين|بصرف/))
-      return topCat ? 'أكتر حاجة صرفت فيها الشهر ده: ' + topCat + ' بـ' + egp(byCat[topCat]) + '.' : 'مفيش مصاريف الشهر ده لسه.';
-    if (has(/فاضل|متبقي|باقي|الميزانيه|ميزانيه/)) {
-      if (li.none) return 'لسه مكتبتش ميزانية الشهر. من الرئيسية: «اكتب أرقام الشهر» وحط ميزانية المصروف.';
-      return 'ميزانية الشهر ' + egp(li.budget) + '، صرفت ' + egp(li.expense) + '، فاضل ' + egp(li.left) + '.' +
-        (li.daysLeft ? '\nيعني حوالي ' + egp(li.perDay) + ' في اليوم لآخر الشهر.' : '');
-    }
-    if (has(/التزام|اقساط|مستحق|عليا|قسط|اشتراك/))
-      return du.count ? 'عليك الشهر ده ' + egp(du.total) + ' في ' + du.count + ' التزام.' : 'مفيش التزامات مستحقة الشهر ده.';
-    if (has(/تحت البلاطه|مدخر|توفير|محجوز/))
-      return 'تحت البلاطة ' + egp(totalLocked()) + '، والدهب بحوالي ' + egp(goldValue()) + '، فإجمالي مدخراتك ' + egp(totalSavings()) + '.';
-    if (has(/اخر|احدث|اخيره/) && has(/حرك|عملي|مصروف|دخل/)) {
-      var lt = lastTx();
-      return lt ? 'آخر حركة: ' + (lt.cat || 'حركة') + ' — ' + egp(lt.amount) + ' — ' + fmtDay(lt.date) +
-        ((walletById(lt.wallet) || {}).name ? ' — ' + walletById(lt.wallet).name : '') : 'مفيش حركات لسه.';
-    }
-    if (has(/متوسط|في اليوم|يومي/))
-      return mt.expense ? 'متوسط صرفك اليومين اللي فاتوا حوالي ' + egp(li.pace) + ' في اليوم.' : 'مفيش مصاريف الشهر ده لسه.';
-    if (has(/كام حركه|عدد الحركات|كل الحركات/))
-      return 'عندك ' + txs.length + ' حركة مسجلة، منها ' + mt.count + ' الشهر ده.';
-    if (has(/سلام|ازيك|اهلا|هاي|صباح|مساء|ازاي حالك/))
-      return 'أهلاً يا ' + chatUser() + '. اسألني عن رصيدك، مصاريف الشهر، أو أي حاجة في التطبيق.';
-    return 'لسه متعلمتش ده.\nأعرف أجاوبك عن: رصيدك وخزنك، مصاريف الشهر، دخلك، أكتر حاجة بتصرف فيها، فاضل إيه في ميزانية الشهر، الالتزامات، الدهب، الزكاة، وأي حاجة في التطبيق نفسه.';
-  }
-
-  function chatBalance() {
-    var wallets = S.wallets || [], out = [];
-    for (var i = 0; i < wallets.length; i++) out.push('• ' + wallets[i].name + ': ' + egp(walletBalance(wallets[i])));
-    if (!out.length) return 'لسه مفيش خزن. من الرئيسية دوس «+ خزنة» وابدأ.';
-    var nW = out.length;
-    var lbl = nW === 1 ? ' خزنة واحدة:' : (nW === 2 ? ' خزنتين:' : ' ' + nW + ' خزن:');
-    var txt = 'معاك ' + egp(totalAvailable()) + ' في' + lbl + '\n' + out.join('\n');
-    var locked = totalLocked();
-    if (locked > 0) txt += '\nوفيه ' + egp(locked) + ' تحت البلاطة.';
-    var gold = goldValue();
-    if (gold > 0) txt += '\nوالدهب بحوالي ' + egp(gold) + '.';
-    return txt;
-  }
-  function chatGold() {
-    var g = S.gold || [];
-    if (!g.length) return 'مسجلش دهب لسه. من الرئيسية ← «الدهب» تقدر تضيف الجرامات والسعر.';
-    var grams = 0, i;
-    for (i = 0; i < g.length; i++) grams += Number(g[i].grams) || 0;
-    return 'عندك ' + num(grams) + ' جرام دهب، قيمتهم حوالي ' + egp(goldValue()) + ' بسعر اللي مسجله.';
-  }
-  function chatZakat() {
-    var z = zakatInfo();
-    if (!z.nisab) return 'محتاج سعر الجرام في الإعدادات عشان أحسب الزكاة.';
-    if (!z.reached) return 'اللي بيتحسب للزكاة عندك (تحت البلاطة + الدهب) = ' + egp(z.savings) + '، والنصاب ' + egp(z.nisab) + ' — لسه تحت النصاب، فمفيش زكاة.';
-    return 'اللي بيتحسب للزكاة عندك ' + egp(z.savings) + ' وعدّى النصاب (' + egp(z.nisab) + ')، فالزكاة حوالي ' + egp(z.due) + ' (٢.٥٪).';
-  }
-
-  /* ---------- الشات نفسه ---------- */
-  function chatBody() { return document.getElementById('chBody'); }
-  function chatScroll() {
-    var b = chatBody();
-    if (b) { try { b.scrollTop = b.scrollHeight; } catch (e) { } }
-  }
-  function chatBubble(role, text, cls) {
-    var d = document.createElement('div');
-    d.className = 'ch-b ' + (role === 'me' ? 'me' : 'bot') + (cls ? ' ' + cls : '');
-    d.textContent = text;
-    return d;
-  }
-  function chatPush(role, text, save) {
-    var b = chatBody();
-    if (!b) return;
-    b.appendChild(chatBubble(role, text));
-    if (save) { var list = chatRead(); list.push({ r: role, t: text, ts: Date.now() }); chatWrite(list); }
-    chatScroll();
-  }
-  function chatFit() {
-    var el = document.getElementById('msChat');
-    if (!el) return;
-    try {
-      var vv = window.visualViewport;
-      if (vv) { el.style.height = vv.height + 'px'; el.style.top = (vv.offsetTop || 0) + 'px'; }
-      else { el.style.height = ''; el.style.top = '0px'; }
-    } catch (e) { }
-  }
-  function chatBusy(on) {
-    var s = document.getElementById('chSend'), i = document.getElementById('chInput');
-    if (s) s.disabled = !!on;
-    if (i) i.disabled = !!on;
-  }
-  function chatSend() {
-    var inp = document.getElementById('chInput');
-    if (!inp) return;
-    var text = String(inp.value || '').replace(/\s+$/, '');
-    if (!text) return;
-    inp.value = '';
-    chatPush('me', text, true);
-    chatBusy(true);
-    var think = chatBubble('bot', 'بفكر…', 'think');
-    var b = chatBody();
-    if (b) { b.appendChild(think); chatScroll(); }
-    function done(ans) {
-      if (think && think.parentNode) think.parentNode.removeChild(think);
-      chatPush('bot', String(ans || 'مفيش رد'), true);
-      chatBusy(false);
-    }
-    if (!ASSIST_URL) { setTimeout(function () { done(chatAnswer(text)); }, 200); return; }
-    var ctx = '';
-    try { ctx = chatCtx(); } catch (e) { ctx = ''; }
-    var xhr = new XMLHttpRequest();
-    xhr.open('POST', ASSIST_URL, true);
-    xhr.setRequestHeader('Content-Type', 'application/json');
-    xhr.timeout = 20000;
-    xhr.onload = function () {
-      var out = '';
-      try { out = String((JSON.parse(xhr.responseText) || {}).answer || ''); } catch (e) { out = ''; }
-      done(out || chatAnswer(text));
-    };
-    xhr.onerror = xhr.ontimeout = function () { done(chatAnswer(text)); };
-    try { xhr.send(JSON.stringify({ q: text, ctx: ctx })); } catch (e) { done(chatAnswer(text)); }
-  }
-  function chatCtx() {
-    var wallets = S.wallets || [], m = thisMonth(), mt = monthTotals(m), out = [];
-    for (var i = 0; i < wallets.length; i++) out.push(wallets[i].name + ': ' + egp(walletBalance(wallets[i])));
-    return 'العملة: ' + curSym() +
-      '\nالمحافظ: ' + (out.join('، ') || 'مفيش') +
-      '\nإجمالي المتاح: ' + egp(totalAvailable()) +
-      '\nتحت البلاطة: ' + egp(totalLocked()) +
-      '\nالدهب: ' + egp(goldValue()) +
-      '\nشهر ' + fmtMonth(m) + ': دخل ' + egp(mt.income) + ' — مصروف ' + egp(mt.expense) + ' — صافي ' + egp(mt.net) +
-      '\nعدد الحركات: ' + (S.txs || []).length;
-  }
-
-  /* ---------- المايك ---------- */
-  var chatRec = null, chatHeard = '';
-  function chatListening(on) {
-    var bar = document.getElementById('chListen');
-    var inp = document.getElementById('chInput');
-    if (bar) bar.classList.toggle('hidden', !on);
-    if (inp) inp.classList.toggle('hidden', !!on);
-    chatFit();
-  }
-  function chatMicStop() {
-    try { if (chatRec) { chatRec.onresult = chatRec.onerror = chatRec.onend = null; chatRec.abort(); } } catch (e) { }
-    chatRec = null;
-    chatListening(false);
-  }
-  function chatMic() {
-    var R = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!R) { chatPush('bot', 'المتصفح ده مش بيدعم الكلام. اكتب سؤالك في المربع.', true); return; }
-    if (chatRec) { chatMicStop(); return; }
-    try {
-      var r = new R();
-      chatRec = r;
-      chatHeard = '';
-      r.lang = 'ar-EG';
-      r.interimResults = false;
-      r.maxAlternatives = 3;
-      r.continuous = false;
-      r.onresult = function (ev) {
-        var txt = '';
-        try { txt = String(ev.results[0][0].transcript || ''); } catch (e) { txt = ''; }
-        chatHeard = txt;
-        chatMicStop();
-        if (!txt) { chatPush('bot', 'مسمعتش حاجة. جرّب تاني أو اكتب.', true); return; }
-        var inp = document.getElementById('chInput');
-        if (inp) inp.value = txt;
-        chatSend();
-      };
-      r.onerror = function () {
-        chatMicStop();
-        chatPush('bot', 'مسمعتكش كويس. جرّب تاني أو اكتب سؤالك.', true);
-      };
-      r.onend = function () { chatListening(false); chatRec = null; };
-      chatListening(true);
-      r.start();
-    } catch (e) {
-      chatMicStop();
-      chatPush('bot', 'مش قادر أفتح المايك. اتأكد إن المتصفح مسموح له بالميكروفون.', true);
-    }
-  }
-
-  /* ---------- الشاشة ---------- */
-  function openChat() {
-    if (document.getElementById('msChat')) {
-      document.getElementById('msChat').classList.remove('hidden');
-      chatFit(); chatScroll(); return;
-    }
-    var d = document.createElement('div');
-    d.id = 'msChat';
-    d.innerHTML =
-      '<div class="ch-top">' +
-        '<span class="ch-ic">' + CHAT_FACE + '</span>' +
-        '<b>' + ASSIST_NAME + '</b><i>من بياناتك</i>' +
-        '<button class="ch-x" type="button" id="chClose" aria-label="إغلاق">' + CHAT_X + '</button>' +
-      '</div>' +
-      '<div class="ch-listen hidden" id="chListen">' +
-        '<button class="ch-lb" type="button" id="chListenX" aria-label="إلغاء">' + CHAT_X + '</button>' +
-        '<span class="ch-wave"><i></i><i></i><i></i><i></i></span>' +
-        '<span class="ch-lt">بتسمعك… اتكلّم</span>' +
-        '<button class="ch-lb" type="button" id="chListenKb" aria-label="اكتب بدل الكلام">' + CHAT_KB + '</button>' +
-      '</div>' +
-      '<div class="ch-body" id="chBody"></div>' +
-      '<div class="ch-foot">' +
-        '<button class="ch-mic" type="button" id="chMic" aria-label="اسأل بالصوت">' + ICON.mic + '</button>' +
-        '<input id="chInput" type="text" autocomplete="off" placeholder="اكتب لـ' + ASSIST_NAME + '… مثلاً: صرفت ٢٠ على" >' +
-        '<button class="ch-send" type="button" id="chSend">اسأل</button>' +
-      '</div>';
-    document.body.appendChild(d);
-
-    var hist = chatRead(), b = chatBody();
-    for (var i = 0; i < hist.length; i++) {
-      if (hist[i] && hist[i].t) b.appendChild(chatBubble(hist[i].r === 'me' ? 'me' : 'bot', String(hist[i].t)));
-    }
-    chatPush('bot', hist.length
-      ? 'منورني يا ' + chatUser() + '. تحب تسألني عن إيه؟'
-      : 'أهلاً يا ' + chatUser() + '! أنا ' + ASSIST_NAME + '، مساعدك في التطبيق.\nاسألني عن رصيدك ومصاريفك، أو عن أي حاجة في التطبيق نفسه.');
-    chatScroll();
-
-    document.getElementById('chClose').addEventListener('click', function () { chatClose(); });
-    document.getElementById('chMic').addEventListener('click', function () { try { chatMic(); } catch (e) { } });
-    document.getElementById('chSend').addEventListener('click', function () { try { chatSend(); } catch (e) { chatBusy(false); } });
-    document.getElementById('chInput').addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' || e.keyCode === 13) { e.preventDefault(); try { chatSend(); } catch (e2) { chatBusy(false); } }
-    });
-    document.getElementById('chInput').addEventListener('focus', function () { setTimeout(chatFit, 250); });
-    document.getElementById('chListenX').addEventListener('click', function () { chatMicStop(); });
-    document.getElementById('chListenKb').addEventListener('click', function () {
-      chatMicStop();
-      var inp = document.getElementById('chInput');
-      if (inp) { inp.classList.remove('hidden'); try { inp.focus(); } catch (e) { } }
-    });
-    try {
-      if (window.visualViewport) {
-        window.visualViewport.addEventListener('resize', chatFit);
-        window.visualViewport.addEventListener('scroll', chatFit);
-      }
-    } catch (e) { }
-    chatFit();
-    try { navPush(); } catch (e) { }
-  }
-  function chatClose() {
-    chatMicStop();
-    var d = document.getElementById('msChat');
-    if (d) d.classList.add('hidden');
-    if (navDepth > 0) navPop();
-  }
-  function chatMountFab() {
-    if (document.getElementById('msChatFab')) {
-      document.getElementById('msChatFab').classList.remove('hidden');
-      return;
-    }
-    var btn = document.createElement('button');
-    btn.id = 'msChatFab';
-    btn.type = 'button';
-    btn.setAttribute('aria-label', ASSIST_NAME);
-    btn.innerHTML = CHAT_FACE_R;
-    btn.addEventListener('click', function () {
-      try { openChat(); } catch (e) { try { toast('المساعد مش متاح دلوقتي'); } catch (e2) { } }
-    });
-    document.body.appendChild(btn);
-  }
 
   /* ---------------- boot ---------------- */
   if (EMBEDDED) {
