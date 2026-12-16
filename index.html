@@ -3054,6 +3054,23 @@ if ('serviceWorker' in navigator) {
       '<p class="hint">الأصوات والمساعد الصوتي والاشتراك والدعوات وفراد العيلة — كلها بتاعة التطبيق الأصلي ومش محتاجينها هنا.</p></section>';
   }
 
+  function voicePickerHTML() {
+    var arv = arVoices(), cur = '', i;
+    try { cur = gemGet(LS_VOICE); } catch (e) { cur = ''; }
+    if (!arv.length) {
+      return '<p class="hint" style="margin-top:0;color:var(--red)">مفيش صوت عربي متاح على الموبايل دلوقتي. نزّله من إعدادات الجهاز ← النطق ← أصوات جوجل، وبعدها اعمله تحديث للصفحة.</p>' +
+        '<button class="btn-ghost" data-act="testVoice">جرّب تاني</button>';
+    }
+    var opts = '<option value="">تلقائي (أفضل صوت عربي)</option>';
+    for (i = 0; i < arv.length; i++) {
+      var nm = String(arv[i].name || ''), lg = String(arv[i].lang || '');
+      opts += '<option value="' + esc(nm) + '"' + (nm === cur ? ' selected' : '') + '>' + esc(nm + ' — ' + lg) + '</option>';
+    }
+    return '<p class="hint" style="margin-top:0">الصوت اللي بيقرا ردود المساعد من غير مفتاح. لو سمعته غلط، اختار صوت عربي تاني من القائمة.</p>' +
+      '<div class="field"><label>الصوت</label><select data-voice id="setVoice">' + opts + '</select></div>' +
+      '<button class="btn-ghost" data-act="testVoice">جرّب الصوت</button>';
+  }
+
   function assistTab() {
     var has = !!gemKey();
     return '<section class="card"><div class="card-head"><h2>مفتاح المساعد</h2></div>' +
@@ -3063,7 +3080,8 @@ if ('serviceWorker' in navigator) {
       '</p>' +
       '<div class="field"><label>مفتاح Gemini</label><input id="setGemKey" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="AIza..." value="' + esc(gemKey()) + '"></div>' +
       '<div class="btn-row"><button class="btn-primary" data-act="saveGemKey">حفظ المفتاح</button><button class="btn-ghost" data-act="delGemKey">امسح المفتاح</button></div>' +
-      '<p class="hint">بتجيبه من Google AI Studio (aistudio.google.com/apikey). بيتخزن على تليفونك بس ومش بيتبعت لحد غير جوجل، وتقدر تمسحه في أي وقت.</p></section>';
+      '<p class="hint">بتجيبه من Google AI Studio (aistudio.google.com/apikey). بيتخزن على تليفونك بس ومش بيتبعت لحد غير جوجل، وتقدر تمسحه في أي وقت.</p></section>' +
+      '<section class="card"><div class="card-head"><h2>صوت القراءة</h2></div>' + voicePickerHTML() + '</section>';
   }
 
   function settingsHTML() {
@@ -5025,6 +5043,9 @@ if ('serviceWorker' in navigator) {
       var gid = el.dataset.id;
       S.goals = S.goals.filter(function (g) { return g.id !== gid; });
       save('حذف هدف تحويش'); render(); toast('اتشال');
+    } else if (act === 'testVoice') {
+      try { speakLocal('أهلاً يا ' + chatUser() + '، أنا مصاريفي. كده صوتي واضح؟'); } catch (e) { }
+      render();
     } else if (act === 'saveGemKey') {
       var gk = document.getElementById('setGemKey');
       var gv = String((gk && gk.value) || '').trim();
@@ -5085,6 +5106,11 @@ if ('serviceWorker' in navigator) {
   });
 
   VIEW.addEventListener('change', function (e) {
+    var vs = e.target.closest('[data-voice]');
+    if (vs) {
+      try { gemSet(LS_VOICE, String(vs.value || '')); toast(vs.value ? 'اتحفظ الصوت' : 'الصوت التلقائي'); } catch (e2) { }
+      return;
+    }
     var sel = e.target.closest('[data-filter]');
     if (!sel) return;
     ui.filter[sel.dataset.filter] = sel.value;
@@ -5601,14 +5627,69 @@ if ('serviceWorker' in navigator) {
     }
     next();
   }
+  var LS_VOICE = 'masareef.speakVoice';
+  var voiceNoteShown = 0;
+  function arVoices() {
+    var all = [];
+    try { all = (window.speechSynthesis && window.speechSynthesis.getVoices()) || []; } catch (e) { all = []; }
+    var out = [], i;
+    for (i = 0; i < all.length; i++) {
+      var lg = String(all[i].lang || '').toLowerCase().replace('_', '-');
+      if (lg.indexOf('ar') === 0) out.push(all[i]);
+    }
+    return out;
+  }
+  function voiceRank(v) {
+    var lg = String((v && v.lang) || '').toLowerCase().replace('_', '-');
+    if (lg.indexOf('ar-eg') === 0) return 0;
+    if (lg.indexOf('ar-sa') === 0) return 1;
+    return 2;
+  }
+  function pickVoice() {
+    var ar = arVoices(), i;
+    if (!ar.length) return null;
+    var want = '';
+    try { want = gemGet(LS_VOICE); } catch (e) { want = ''; }
+    if (want) { for (i = 0; i < ar.length; i++) if (String(ar[i].name) === want) return ar[i]; }
+    var best = ar[0];
+    for (i = 1; i < ar.length; i++) if (voiceRank(ar[i]) < voiceRank(best)) best = ar[i];
+    return best;
+  }
+  function voiceNote() {
+    if (voiceNoteShown) return;
+    voiceNoteShown = 1;
+    try {
+      chatPush('bot', 'صوت القراءة العربي مش متاح على الموبايل ده، فمش هقرا العربي بصوت غلط.\nنزّل صوت عربي من إعدادات الجهاز (النطق ← أصوات جوجل)، أو حط مفتاح Gemini وأنا أرد بصوت جوجل.', true);
+    } catch (e) { }
+  }
   function speakLocal(t) {
     try {
       if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
-      var sp = new SpeechSynthesisUtterance(t);
-      sp.lang = TTS_VOICE;
-      if (convOn) { convSpeaking = true; sp.onend = function () { convAfterSpeak(); }; }
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(sp);
+      function go() {
+        var v = pickVoice();
+        if (!v) {
+          if (convOn) { convSpeaking = false; try { convAfterSpeak(); } catch (e) { } }
+          voiceNote();
+          return;
+        }
+        var sp = new SpeechSynthesisUtterance(t);
+        try { sp.voice = v; } catch (e) { }
+        sp.lang = String(v.lang || 'ar-EG');
+        if (convOn) { convSpeaking = true; sp.onend = function () { convAfterSpeak(); }; }
+        try { window.speechSynthesis.cancel(); } catch (e) { }
+        window.speechSynthesis.speak(sp);
+      }
+      if (arVoices().length) { go(); return; }
+      var fired = false;
+      function once() { if (fired) return; fired = true; go(); }
+      try {
+        var h = function () {
+          try { window.speechSynthesis.removeEventListener('voiceschanged', h); } catch (e) { }
+          once();
+        };
+        window.speechSynthesis.addEventListener('voiceschanged', h);
+      } catch (e) { }
+      setTimeout(once, 900);
     } catch (e) { }
   }
   function b64Bytes(b64) {
@@ -6443,7 +6524,7 @@ if ('serviceWorker' in navigator) {
   }
 
   /* ---------------- نسخة التطبيق + التحديث المضمون ---------------- */
-  var APP_V = '2026-12-16-20';
+  var APP_V = '2026-12-16-21';
   function msCheckVersion() {
     try {
       var x = new XMLHttpRequest();
