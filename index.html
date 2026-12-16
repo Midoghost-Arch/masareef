@@ -5044,12 +5044,20 @@ if ('serviceWorker' in navigator) {
       S.goals = S.goals.filter(function (g) { return g.id !== gid; });
       save('حذف هدف تحويش'); render(); toast('اتشال');
     } else if (act === 'testVoice') {
-      try { speakLocal('أهلاً يا ' + chatUser() + '، أنا مصاريفي. كده صوتي واضح؟'); } catch (e) { }
+      try {
+        var vm = voiceMode();
+        if (vm === 'google') chatSpeak('أهلاً يا ' + chatUser() + '، أنا مصاريفي. كده صوتي واضح؟', true);
+        else { if (!arVoices().length) voiceNote(true); speakLocal('أهلاً يا ' + chatUser() + '، أنا مصاريفي. كده صوتي واضح؟'); }
+      } catch (e) { }
       render();
     } else if (act === 'saveGemKey') {
       var gk = document.getElementById('setGemKey');
       var gv = String((gk && gk.value) || '').trim();
       if (!gv) { toast('اكتب المفتاح الأول'); return; }
+      if (!/^AIza/.test(gv) && gv.indexOf('AQ.') !== 0) {
+        toast('المفتاح ده شكله مش مفتاح Gemini — لازم يبدأ بـ AIza أو AQ.');
+        return;
+      }
       gemSet(GEM_KEY_LS, gv);
       gemSet(GEM_MODEL_LS, '');
       render();
@@ -5656,8 +5664,8 @@ if ('serviceWorker' in navigator) {
     for (i = 1; i < ar.length; i++) if (voiceRank(ar[i]) < voiceRank(best)) best = ar[i];
     return best;
   }
-  function voiceNote() {
-    if (voiceNoteShown) return;
+  function voiceNote(force) {
+    if (voiceNoteShown && !force) return;
     voiceNoteShown = 1;
     try {
       chatPush('bot', 'صوت القراءة العربي مش متاح على الموبايل ده، فمش هقرا العربي بصوت غلط.\nنزّل صوت عربي من إعدادات الجهاز (النطق ← أصوات جوجل)، أو حط مفتاح Gemini وأنا أرد بصوت جوجل.', true);
@@ -5754,6 +5762,18 @@ if ('serviceWorker' in navigator) {
       chatPush('bot', 'صوت جوجل مش متاح دلوقتي (الكوتا خلصت) — هكمّل بالصوت العادي، وجرّب تاني بعد شوية.', true);
     } catch (e) { }
   }
+  function ttsErrSay(code, raw) {
+    var s2 = String(raw || '');
+    try { var j = JSON.parse(s2); if (j && j.error && j.error.message) s2 = String(j.error.message); } catch (e) { }
+    s2 = s2.replace(/\s+/g, ' ').replace(/[<>]/g, ' ').slice(0, 120);
+    var why = (code === 400 || code === 403) ? 'المفتاح مش صالح أو مش مفعّل'
+      : code === 401 ? 'المفتاح لسه بيتفعّل — استنى دقيقة وجرّب تاني'
+        : code === 429 ? 'الكوتا خلصت'
+          : code === 404 ? 'الموديل مش موجود على المفتاح ده'
+            : code === 0 ? 'مفيش نت أو جوجل مش بيرد'
+              : 'حصل خطأ';
+    try { chatPush('bot', 'صوت جوجل مرجعش: ' + why + '. [' + (code || 'net') + (s2 ? ' · ' + s2 : '') + ']', true); } catch (e) { }
+  }
   function ttsPlay(b64, mime, t, ck, cache) {
     try {
       var u = URL.createObjectURL(pcmWavBlob(b64, mime || 'audio/wav'));
@@ -5769,7 +5789,7 @@ if ('serviceWorker' in navigator) {
       if (cache) ttsCachePut(ck || t, b64, mime);
     } catch (e) { speakLocal(t); }
   }
-  function chatSpeak(text) {
+  function chatSpeak(text, force) {
     var t = String(text || '').replace(/\s+/g, ' ').trim();
     if (!t) return;
     var mode = voiceMode();
@@ -5782,7 +5802,7 @@ if ('serviceWorker' in navigator) {
       } catch (e) { }
     }
     if (mode !== 'google') { speakLocal(t); return; }
-    if (!ttsCanAsk()) { speakLocal(t); return; }
+    if (!force && !ttsCanAsk()) { speakLocal(t); return; }
     gemSet('masareef.tts.last', String(Date.now()));
     var ti = 0;
     function ttsNext() {
@@ -5801,9 +5821,14 @@ if ('serviceWorker' in navigator) {
       try { x.setRequestHeader('x-goog-api-key', gemKey()); } catch (e) { }
       x.timeout = 30000;
       x.onload = function () {
-        if (x.status === 404) { ttsNext(); return; }
+        if (x.status === 404) {
+          if (ti < GEM_TTS_MODELS.length) { ttsNext(); return; }
+          ttsErrSay(404, x.responseText);
+          speakLocal(t);
+          return;
+        }
         if (x.status === 429) { ttsQuotaNote(); speakLocal(t); return; }
-        if (x.status !== 200) { speakLocal(t); return; }
+        if (x.status !== 200) { ttsErrSay(x.status, x.responseText); speakLocal(t); return; }
         var b64 = '', mime = '';
         try {
           var d = JSON.parse(x.responseText || '{}');
@@ -5812,11 +5837,11 @@ if ('serviceWorker' in navigator) {
             if (parts[i].inlineData && parts[i].inlineData.data) { b64 = parts[i].inlineData.data; mime = parts[i].inlineData.mimeType || ''; }
           }
         } catch (e) { }
-        if (!b64) { speakLocal(t); return; }
+        if (!b64) { ttsErrSay(200, 'جوجل رجّع رد من غير صوت'); speakLocal(t); return; }
         ttsPlay(b64, mime, t, ck, true);
       };
-      x.onerror = x.ontimeout = function () { speakLocal(t); };
-      try { x.send(JSON.stringify(payload)); } catch (e) { speakLocal(t); }
+      x.onerror = x.ontimeout = function () { ttsErrSay(0, 'network'); speakLocal(t); };
+      try { x.send(JSON.stringify(payload)); } catch (e) { ttsErrSay(0, 'send'); speakLocal(t); }
     }
     ttsNext();
   }
@@ -6541,7 +6566,7 @@ if ('serviceWorker' in navigator) {
   }
 
   /* ---------------- نسخة التطبيق + التحديث المضمون ---------------- */
-  var APP_V = '2026-12-16-22';
+  var APP_V = '2026-12-16-23';
   function msCheckVersion() {
     try {
       var x = new XMLHttpRequest();
