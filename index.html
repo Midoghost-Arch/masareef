@@ -5053,6 +5053,11 @@ if ('serviceWorker' in navigator) {
   var GEM_TEXT_MODELS = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'];
   var GEM_TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
   var GEM_TTS_VOICE = 'Kore';
+  var TTS_ON_LS = 'masareef.gemini.tts';
+  var TTS_AUDIO = null;
+  var SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=';
+  var CHAT_SPK_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h3l5 4V5L7 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+  var CHAT_SPK_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h3l5 4V5L7 9z"/><path d="M17 9.5l4 5"/><path d="M21 9.5l-4 5"/></svg>';
   var TTS_VOICE = 'ar-EG';       /* بديل محلي لو صوت جوجل فشل */
   var CHAT_SYSTEM = 'أنت «مساعد مصاريفي» — مساعد مالي جوه تطبيق مصاريفي لمستخدم مصري.\n' +
     'قواعد صارمة:\n' +
@@ -5217,6 +5222,22 @@ if ('serviceWorker' in navigator) {
   }
 
   /* ---------- الشات نفسه ---------- */
+  function chatTtsOn() { var v = gemGet(TTS_ON_LS); return v === '' ? true : v === '1'; }
+  function chatTtsSet(on) { gemSet(TTS_ON_LS, on ? '1' : '0'); }
+  function chatAudio() {
+    if (!TTS_AUDIO) { try { TTS_AUDIO = new Audio(); } catch (e) { TTS_AUDIO = null; } }
+    return TTS_AUDIO;
+  }
+  function chatUnlockAudio() {
+    try {
+      var a = chatAudio();
+      if (!a) return;
+      a.src = SILENT_WAV;
+      a.volume = 0.01;
+      var pr = a.play();
+      if (pr && pr.then) pr.then(function () { try { a.pause(); a.currentTime = 0; a.volume = 1; } catch (e) { } }, function () { });
+    } catch (e) { }
+  }
   function gemGet(k) { try { return LS ? (LS.getItem(k) || '') : ''; } catch (e) { return ''; } }
   function gemSet(k, v) { try { if (LS) { if (v) LS.setItem(k, v); else LS.removeItem(k); } } catch (e) { } }
   function gemKey() { return String(gemGet(GEM_KEY_LS) || '').trim(); }
@@ -5328,10 +5349,7 @@ if ('serviceWorker' in navigator) {
   function chatSpeak(text) {
     var t = String(text || '').replace(/\s+/g, ' ').trim();
     if (!t) return;
-    if (!chatHasKey()) {
-      chatPush('bot', 'عشان أرد بالصوت محتاج مفتاح Gemini. دوس زرار المفتاح اللي فوق وحطه، وبعدها دوس على السماعة تاني.', true);
-      return;
-    }
+    if (!chatHasKey()) return;
     var ti = 0;
     function ttsNext() {
       if (ti >= GEM_TTS_MODELS.length) { speakLocal(t); return; }
@@ -5360,9 +5378,13 @@ if ('serviceWorker' in navigator) {
         if (!b64) { ttsNext(); return; }
         try {
           var u = URL.createObjectURL(pcmWavBlob(b64, mime));
-          var a = new Audio(u);
+          var a = chatAudio();
+          if (!a) { speakLocal(t); return; }
+          a.volume = 1;
+          a.src = u;
           a.onerror = function () { speakLocal(t); };
-          a.play();
+          var pr = a.play();
+          if (pr && pr.catch) pr.catch(function () { speakLocal(t); });
         } catch (e) { speakLocal(t); }
       };
       x.onerror = x.ontimeout = function () { speakLocal(t); };
@@ -5429,7 +5451,7 @@ if ('serviceWorker' in navigator) {
       if (think && think.parentNode) think.parentNode.removeChild(think);
       chatPush('bot', String(ans || 'مفيش رد'), true);
       chatBusy(false);
-      if (TTS_AUTO) { try { chatSpeak(ans); } catch (e) { } }
+      if (chatTtsOn()) { try { chatSpeak(String(ans || '')); } catch (e) { } }
     }
     if (!chatHasKey()) {
       setTimeout(function () {
@@ -5518,7 +5540,8 @@ if ('serviceWorker' in navigator) {
       '<div class="ch-top">' +
         '<span class="ch-ic">' + CHAT_FACE + '</span>' +
         '<b>' + ASSIST_NAME + '</b><i>من بياناتك</i>' +
-        '<button class="ch-x" type="button" id="chKey" aria-label="مفتاح Gemini" style="margin-inline-start:auto">' + ICON.key + '</button>' +
+        '<button class="ch-x" type="button" id="chTts" aria-label="الصوت" style="margin-inline-start:auto">' + (chatTtsOn() ? CHAT_SPK_ON : CHAT_SPK_OFF) + '</button>' +
+        '<button class="ch-x" type="button" id="chKey" aria-label="مفتاح Gemini" style="margin-inline-start:6px">' + ICON.key + '</button>' +
         '<button class="ch-x" type="button" id="chClose" aria-label="إغلاق" style="margin-inline-start:6px">' + CHAT_X + '</button>' +
       '</div>' +
       '<div class="ch-key hidden" id="chKeyBox">' +
@@ -5552,6 +5575,20 @@ if ('serviceWorker' in navigator) {
     chatScroll();
 
     document.getElementById('chClose').addEventListener('click', function () { chatClose(); });
+    document.getElementById('chTts').addEventListener('click', function () {
+      try {
+        var on = !chatTtsOn();
+        chatTtsSet(on);
+        var btn = document.getElementById('chTts');
+        if (btn) btn.innerHTML = on ? CHAT_SPK_ON : CHAT_SPK_OFF;
+        if (!on) {
+          var a = chatAudio();
+          if (a) { try { a.pause(); } catch (e) { } }
+          try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { }
+        } else { chatUnlockAudio(); }
+        try { toast(on ? 'الصوت شغال' : 'الصوت مقفول'); } catch (e) { }
+      } catch (e) { }
+    });
     document.getElementById('chKey').addEventListener('click', function () {
       try {
         var box = document.getElementById('chKeyBox');
@@ -5584,8 +5621,11 @@ if ('serviceWorker' in navigator) {
         chatPush('bot', 'اتمسح المفتاح من التليفون.', true);
       } catch (e) { }
     });
-    document.getElementById('chMic').addEventListener('click', function () { try { chatMic(); } catch (e) { } });
-    document.getElementById('chSend').addEventListener('click', function () { try { chatSend(); } catch (e) { chatBusy(false); } });
+    document.getElementById('chMic').addEventListener('click', function () { chatUnlockAudio(); try { chatMic(); } catch (e) { } });
+    document.getElementById('chSend').addEventListener('click', function () {
+      chatUnlockAudio();
+      try { chatSend(); } catch (e) { chatBusy(false); }
+    });
     document.getElementById('chInput').addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.keyCode === 13) { e.preventDefault(); try { chatSend(); } catch (e2) { chatBusy(false); } }
     });
@@ -5628,7 +5668,7 @@ if ('serviceWorker' in navigator) {
   }
 
   /* ---------------- نسخة التطبيق + التحديث المضمون ---------------- */
-  var APP_V = '2026-12-16-10';
+  var APP_V = '2026-12-16-11';
   function msCheckVersion() {
     try {
       var x = new XMLHttpRequest();
