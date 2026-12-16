@@ -626,6 +626,18 @@ table.rt tfoot td{border-bottom:0;font-weight:700;padding-top:10px}
 #msChat #chKeySave{background:var(--green);color:#fff}
 #msChat #chKeyDel{background:var(--bg);color:var(--red);border:1px solid var(--line)}
 #msChat .ch-key p{margin:0;font-size:11.5px;color:var(--muted);line-height:1.5}
+#msChat .ch-act{align-self:stretch;max-width:100%;background:#fff;border:1.5px solid var(--green);border-radius:16px;padding:12px;box-shadow:0 2px 8px rgba(15,31,26,.06)}
+#msChat .ch-act.off{opacity:.75;border-color:var(--line)}
+#msChat .ch-act-t{font-weight:800;font-size:14.5px;color:var(--green-d);margin-bottom:8px}
+#msChat .ch-act-r{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:14px}
+#msChat .ch-act-r:last-of-type{border-bottom:0}
+#msChat .ch-act-r span{color:var(--muted)}
+#msChat .ch-act-r b{font-weight:800}
+#msChat .ch-act-btns{display:flex;gap:8px;margin-top:10px}
+#msChat .ch-act-btns button{height:42px;flex:1;border-radius:12px;font-weight:800;font-size:14.5px}
+#msChat .ch-ok{background:var(--green);color:#fff}
+#msChat .ch-no{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+#msChat .ch-act-done{height:42px;display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--green-d)}
 #msChat .ch-logbtn{background:rgba(255,255,255,.18);color:#fff;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;margin-inline-start:6px}
 #msChat .ch-log{position:absolute;inset:0;background:var(--bg);z-index:6;display:flex;flex-direction:column}
 #msChat .ch-log.hidden{display:none!important}
@@ -5062,6 +5074,67 @@ if ('serviceWorker' in navigator) {
   var GEM_TEXT_MODELS = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'];
   var GEM_TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
   var GEM_TTS_VOICE = 'Kore';
+  var CHAT_TOOLS = [{
+    functionDeclarations: [
+      {
+        name: 'add_tx',
+        description: 'تسجيل عملية مصروف أو دخل في دفتر المصاريف',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            type: { type: 'STRING', enum: ['in', 'out'], description: 'in يعني فلوس دخلت، out يعني فلوس طلعت' },
+            amount: { type: 'NUMBER', description: 'المبلغ' },
+            wallet: { type: 'STRING', description: 'اسم الخزنة بالظبط زي ما هو في بيانات المستخدم' },
+            cat: { type: 'STRING', description: 'التصنيف من تصنيفات المستخدم' },
+            note: { type: 'STRING', description: 'ملاحظة قصيرة (اختياري)' }
+          },
+          required: ['type', 'amount', 'wallet', 'cat']
+        }
+      },
+      {
+        name: 'transfer',
+        description: 'تحويل مبلغ من خزنة لخزنة',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            amount: { type: 'NUMBER', description: 'المبلغ' },
+            from: { type: 'STRING', description: 'اسم الخزنة اللي هيتحوّل منها' },
+            to: { type: 'STRING', description: 'اسم الخزنة اللي هيتحوّل إليها' }
+          },
+          required: ['amount', 'from', 'to']
+        }
+      },
+      {
+        name: 'add_wallet',
+        description: 'إضافة خزنة جديدة',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            name: { type: 'STRING', description: 'اسم الخزنة' },
+            opening: { type: 'NUMBER', description: 'الرصيد اللي فيها دلوقتي' }
+          },
+          required: ['name']
+        }
+      },
+      {
+        name: 'delete_last_tx',
+        description: 'حذف آخر عملية مسجلة في الدفتر',
+        parameters: { type: 'OBJECT', properties: {} }
+      },
+      {
+        name: 'update_last_tx',
+        description: 'تعديل آخر عملية مسجلة (المبلغ أو التصنيف أو الملاحظة)',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            amount: { type: 'NUMBER', description: 'المبلغ الجديد' },
+            cat: { type: 'STRING', description: 'التصنيف الجديد' },
+            note: { type: 'STRING', description: 'ملاحظة جديدة' }
+          }
+        }
+      }
+    ]
+  }];
   var TTS_ON_LS = 'masareef.gemini.tts';
   var TTS_AUDIO = null;
   var SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=';
@@ -5075,7 +5148,11 @@ if ('serviceWorker' in navigator) {
     '3. لو السؤال محتاج رقم مش موجود، قول إنه مش مسجّل عنده.\n' +
     '4. لو السؤال مش عن فلوسه أو عن التطبيق، قول بالحرف: «لسه متعلمتش ده — أنا بعرف أجاوب عن فلوسك بس».\n' +
     '5. متقولش إنك ذكاء اصطناعي ولا تشرح إزاي بتشتغل.\n' +
-    '6. لو سأل عن نصيحة، اربطها بأرقامه الفعلية.';
+    '6. لو سأل عن نصيحة، اربطها بأرقامه الفعلية.\n' +
+    '7. لو طلب تسجيل مصروف أو دخل أو تحويل أو إضافة خزنة أو حذف/تعديل آخر عملية، استخدم الدوال المتاحة (add_tx, transfer, add_wallet, delete_last_tx, update_last_tx).\n' +
+    '8. اسم الخزنة لازم يكون واحد من خزن المستخدم اللي في بياناته بالظبط. لو مش واضح أي خزنة، اسأله قبل ما تنادي الدالة.\n' +
+    '9. التصنيف لازم يكون من تصنيفات المستخدم. لو مش موجود استخدم «أخرى».\n' +
+    '10. متقولش إنك نفّذت حاجة — التنفيذ بيحصل بعد تأكيد المستخدم في التطبيق.';
   var CHAT_FACE = '<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="15" fill="#00a86b"/><circle cx="17.6" cy="20" r="3.2" fill="#fff"/><circle cx="30.4" cy="20" r="3.2" fill="#fff"/><path d="M16.4 29.2c2.2 3.5 5 5.2 7.6 5.2s5.4-1.7 7.6-5.2" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/></svg>';
   var CHAT_FACE_R = '<svg viewBox="0 0 48 48" aria-hidden="true">' +
     '<path d="M12.4 9.7C15.6 7 18.6 6.2 21.6 6.2" fill="none" stroke="#fff6d8" stroke-width="2.7" stroke-linecap="round" opacity="0.5"/>' +
@@ -5302,7 +5379,8 @@ if ('serviceWorker' in navigator) {
       var payload = {
         systemInstruction: { parts: [{ text: CHAT_SYSTEM }] },
         contents: [{ role: 'user', parts: [{ text: 'بيانات المستخدم:\n' + ctx + '\n\nسؤاله: ' + q }] }],
-        generationConfig: { temperature: 0.2, maxOutputTokens: 400 }
+        tools: CHAT_TOOLS,
+        generationConfig: { temperature: 0.2, maxOutputTokens: 500 }
       };
       var x = new XMLHttpRequest();
       x.open('POST', GEM_API + '/models/' + model + ':generateContent', true);
@@ -5312,15 +5390,18 @@ if ('serviceWorker' in navigator) {
       x.onload = function () {
         if (x.status === 404) { tryNext(); return; }
         if (x.status !== 200) { fail(gemErr(x.status), x.status); return; }
-        var out = '';
+        var out = '', call = null;
         try {
           var d = JSON.parse(x.responseText || '{}');
           var parts = (((d.candidates || [])[0] || {}).content || {}).parts || [];
-          for (var i = 0; i < parts.length; i++) out += (parts[i].text || '');
+          for (var i = 0; i < parts.length; i++) {
+            if (parts[i].functionCall) call = parts[i].functionCall;
+            if (parts[i].text) out += parts[i].text;
+          }
         } catch (e) { }
-        if (!out.replace(/\s+/g, '')) { fail('جوجل رجّع رد فاضي. جرّب تسأل بصيغة تانية.', 0); return; }
+        if (!call && !out.replace(/\s+/g, '')) { fail('جوجل رجّع رد فاضي. جرّب تسأل بصيغة تانية.', 0); return; }
         gemSet(GEM_MODEL_LS, model);
-        ok(out.trim());
+        ok(out.trim(), call);
       };
       x.onerror = x.ontimeout = function () { fail('مفيش نت أو جوجل مش بيرد. جرّب تاني.', 0); };
       try { x.send(JSON.stringify(payload)); } catch (e) { fail('حصلت مشكلة في الإرسال. جرّب تاني.', 0); }
@@ -5477,7 +5558,17 @@ if ('serviceWorker' in navigator) {
     }
     var ctx = '';
     try { ctx = chatCtx(); } catch (e) { ctx = ''; }
-    gemAsk(text, ctx, function (ans) { done(ans); }, function (msg) {
+    gemAsk(text, ctx, function (ans, call) {
+      if (call) {
+        if (think && think.parentNode) think.parentNode.removeChild(think);
+        chatBusy(false);
+        chatSending = false;
+        chatShowAction(call, ans);
+        if (convOn && !chatTtsOn()) convAfterSpeak();
+        return;
+      }
+      done(ans);
+    }, function (msg) {
       if (think && think.parentNode) think.parentNode.removeChild(think);
       chatPush('bot', msg, true);
       chatBusy(false);
@@ -5492,13 +5583,24 @@ if ('serviceWorker' in navigator) {
   function chatCtx() {
     var wallets = S.wallets || [], m = thisMonth(), mt = monthTotals(m), out = [];
     for (var i = 0; i < wallets.length; i++) out.push(wallets[i].name + ': ' + egp(walletBalance(wallets[i])));
+    var catsOut = [];
+    try {
+      catsOut = (S.cats && S.cats.expense ? S.cats.expense : []).slice(0, 12);
+      catsOut = catsOut.concat((S.cats && S.cats.income ? S.cats.income : []).slice(0, 8));
+    } catch (e) { }
     return 'العملة: ' + curSym() +
       '\nالمحافظ: ' + (out.join('، ') || 'مفيش') +
       '\nإجمالي المتاح: ' + egp(totalAvailable()) +
       '\nتحت البلاطة: ' + egp(totalLocked()) +
       '\nالدهب: ' + egp(goldValue()) +
       '\nشهر ' + fmtMonth(m) + ': دخل ' + egp(mt.income) + ' — مصروف ' + egp(mt.expense) + ' — صافي ' + egp(mt.net) +
-      '\nعدد الحركات: ' + (S.txs || []).length;
+      '\nعدد الحركات: ' + (S.txs || []).length +
+      '\nالتصنيفات المتاحة: ' + (catsOut.join('، ') || 'أخرى') +
+      '\nتاريخ النهاردة: ' + todayISO() +
+      '\nآخر حركة: ' + (function () {
+        var lt = lastTx();
+        return lt ? ((lt.type === 'in' ? 'دخل' : 'مصروف') + ' ' + egp(lt.amount) + ' ' + (lt.cat || '') + ' ' + fmtDay(lt.date)) : 'مفيش';
+      })();
   }
 
   /* ---------- المايك ---------- */
@@ -5608,6 +5710,191 @@ if ('serviceWorker' in navigator) {
   }
 
   /* ---------- الشاشة ---------- */  /* ---------- الشاشة ---------- */
+  function chatFindWallet(name) {
+    var want = voiceNorm(String(name || '')).replace(/\s+/g, ' ').trim();
+    if (!want) return null;
+    var list = S.wallets || [], i, w, nm;
+    for (i = 0; i < list.length; i++) {
+      w = list[i];
+      if (String(w.id) === String(name)) return w;
+      nm = voiceNorm(w.name || '').replace(/\s+/g, ' ').trim();
+      if (nm === want) return w;
+    }
+    for (i = 0; i < list.length; i++) {
+      w = list[i];
+      nm = voiceNorm(w.name || '').replace(/\s+/g, ' ').trim();
+      if (nm && (nm.indexOf(want) > -1 || want.indexOf(nm) > -1)) return w;
+    }
+    return null;
+  }
+  function chatWalletNames() {
+    var out = [];
+    (S.wallets || []).forEach(function (w) { out.push(w.name); });
+    return out.join('، ');
+  }
+  function chatActionRows(call) {
+    var a = call.args || {}, rows = [], t = String(call.name || '');
+    if (t === 'add_tx') {
+      rows.push(['المبلغ', egp(Number(a.amount) || 0)]);
+      rows.push(['النوع', a.type === 'in' ? 'فلوس دخلت' : 'فلوس طلعت']);
+      rows.push(['الخزنة', String(a.wallet || '')]);
+      rows.push(['التصنيف', String(a.cat || 'أخرى')]);
+      if (a.note) rows.push(['ملاحظة', String(a.note)]);
+    } else if (t === 'transfer') {
+      rows.push(['المبلغ', egp(Number(a.amount) || 0)]);
+      rows.push(['من', String(a.from || '')]);
+      rows.push(['إلى', String(a.to || '')]);
+    } else if (t === 'add_wallet') {
+      rows.push(['اسم الخزنة', String(a.name || '')]);
+      rows.push(['الرصيد الافتتاحي', egp(Number(a.opening) || 0)]);
+    } else if (t === 'delete_last_tx') {
+      var lt = lastTx();
+      rows.push(['هيمسح', lt ? ((lt.cat || 'حركة') + ' · ' + egp(lt.amount) + ' · ' + fmtDay(lt.date)) : 'مفيش حركات']);
+    } else if (t === 'update_last_tx') {
+      var lt2 = lastTx();
+      rows.push(['آخر عملية', lt2 ? ((lt2.cat || 'حركة') + ' · ' + egp(lt2.amount)) : 'مفيش حركات']);
+      if (a.amount) rows.push(['المبلغ الجديد', egp(Number(a.amount) || 0)]);
+      if (a.cat) rows.push(['التصنيف الجديد', String(a.cat)]);
+      if (a.note) rows.push(['ملاحظة', String(a.note)]);
+    }
+    return rows;
+  }
+  function chatActionTitle(call) {
+    var t = String(call.name || '');
+    if (t === 'add_tx') return ((call.args || {}).type === 'in') ? 'دخل جديد' : 'مصروف جديد';
+    if (t === 'transfer') return 'تحويل بين خزنتين';
+    if (t === 'add_wallet') return 'خزنة جديدة';
+    if (t === 'delete_last_tx') return 'حذف آخر عملية';
+    if (t === 'update_last_tx') return 'تعديل آخر عملية';
+    return 'عملية';
+  }
+  function chatShowAction(call, preText) {
+    if (preText) chatPush('bot', preText, true);
+    var t = String(call.name || '');
+    var known = ['add_tx', 'transfer', 'add_wallet', 'delete_last_tx', 'update_last_tx'];
+    if (known.indexOf(t) < 0) { chatPush('bot', 'مش فاهم العملية دي. جرّب تقولها بطريقة تانية.', true); return; }
+
+    var w1 = t === 'add_tx' ? chatFindWallet((call.args || {}).wallet) : null;
+    var wf = t === 'transfer' ? chatFindWallet((call.args || {}).from) : null;
+    var wt = t === 'transfer' ? chatFindWallet((call.args || {}).to) : null;
+    if (t === 'add_tx' && !w1) {
+      chatPush('bot', 'مش لاقي خزنة اسمها «' + String((call.args || {}).wallet || '') + '». عندك: ' + chatWalletNames() + '. قوللي أختار أنهاي.', true);
+      return;
+    }
+    if (t === 'transfer' && (!wf || !wt)) {
+      chatPush('bot', 'محتاج أعرف الخزنتين بالظبط. عندك: ' + chatWalletNames() + '.', true);
+      return;
+    }
+    if (t === 'transfer' && wf.id === wt.id) {
+      chatPush('bot', 'التحويل لازم يكون بين خزنتين مختلفتين.', true);
+      return;
+    }
+    if ((t === 'add_tx' || t === 'transfer') && !(Number((call.args || {}).amount) > 0)) {
+      chatPush('bot', 'المبلغ مش واضح. اكتب المبلغ كام.', true);
+      return;
+    }
+    if (t === 'add_wallet' && !String((call.args || {}).name || '').trim()) {
+      chatPush('bot', 'محتاج اسم الخزنة الجديدة.', true);
+      return;
+    }
+    if ((t === 'delete_last_tx' || t === 'update_last_tx') && !lastTx()) {
+      chatPush('bot', 'مفيش حركات مسجلة عشان أعدّلها.', true);
+      return;
+    }
+
+    var rows = chatActionRows(call), html = '';
+    for (var i = 0; i < rows.length; i++) {
+      html += '<div class="ch-act-r"><span>' + esc(rows[i][0]) + '</span><b>' + esc(rows[i][1]) + '</b></div>';
+    }
+    var card = document.createElement('div');
+    card.className = 'ch-act';
+    card.innerHTML = '<div class="ch-act-t">' + esc(chatActionTitle(call)) + '</div>' + html +
+      '<div class="ch-act-btns"><button type="button" class="ch-ok">نفّذ</button><button type="button" class="ch-no">إلغاء</button></div>';
+    var body = chatBody();
+    if (body) { body.appendChild(card); chatScroll(); }
+
+    card.querySelector('.ch-no').addEventListener('click', function () {
+      try {
+        card.className = 'ch-act off';
+        card.querySelector('.ch-act-btns').innerHTML = '<div class="ch-act-done">اتلغت</div>';
+        if (convOn) convAfterSpeak();
+      } catch (e) { }
+    });
+    card.querySelector('.ch-ok').addEventListener('click', function () {
+      try {
+        var res = chatApply(call);
+        card.className = 'ch-act off';
+        card.querySelector('.ch-act-btns').innerHTML = '<div class="ch-act-done">' + (res.ok ? 'اتنفذت' : 'مش اتنفذت') + '</div>';
+        chatPush('bot', res.msg, true);
+        if (chatTtsOn()) { try { chatSpeak(res.msg); } catch (e) { } }
+        else if (convOn) convAfterSpeak();
+      } catch (e) {
+        try { chatPush('bot', 'حصلت مشكلة وأنا بنفّذ. جرّب من الشاشات العادية.', true); } catch (e2) { }
+      }
+    });
+  }
+  function chatApply(call) {
+    var t = String(call.name || ''), a = call.args || {};
+    if (t === 'add_tx') {
+      var w = chatFindWallet(a.wallet);
+      if (!w) return { ok: false, msg: 'مش لاقي الخزنة. متعملش حاجة.' };
+      var amt = Number(a.amount) || 0;
+      S.txs = S.txs || [];
+      S.txs.push({
+        id: uid(), type: a.type === 'in' ? 'in' : 'out', amount: amt,
+        cat: String(a.cat || 'أخرى'), wallet: w.id, date: todayISO(),
+        created: Date.now(), note: String(a.note || '')
+      });
+      save('عملية من المساعد');
+      render();
+      return { ok: true, msg: 'تم. ' + (a.type === 'in' ? 'دخلت ' : 'خرجت ') + egp(amt) + ' ' + (a.type === 'in' ? 'في ' : 'من ') + w.name + '، وبقى فيها ' + egp(walletBalance(w)) + '.' };
+    }
+    if (t === 'transfer') {
+      var f = chatFindWallet(a.from), to = chatFindWallet(a.to);
+      if (!f || !to) return { ok: false, msg: 'مش لاقي الخزنتين. متعملش حاجة.' };
+      var am2 = Number(a.amount) || 0;
+      S.moves = S.moves || [];
+      S.moves.push({ id: uid(), type: 'transfer', from: f.id, to: to.id, amount: am2, date: todayISO() });
+      save('تحويل من المساعد');
+      render();
+      return { ok: true, msg: 'تم. اتحوّل ' + egp(am2) + ' من ' + f.name + ' لـ' + to.name + '. ' + f.name + ' بقى فيها ' + egp(walletBalance(f)) + '، و' + to.name + ' بقى فيها ' + egp(walletBalance(to)) + '.' };
+    }
+    if (t === 'add_wallet') {
+      var nm = String(a.name || '').trim();
+      if (!nm) return { ok: false, msg: 'محتاج اسم الخزنة.' };
+      if (chatFindWallet(nm)) return { ok: false, msg: 'فيه خزنة بالاسم ده بالفعل.' };
+      var op = Number(a.opening) || 0;
+      S.wallets = S.wallets || [];
+      S.wallets.push({ id: uid(), name: nm, opening: op, locked: 0 });
+      save('خزنة جديدة من المساعد');
+      render();
+      return { ok: true, msg: 'تم. اتضافت خزنة «' + nm + '» وفيها ' + egp(op) + '.' };
+    }
+    if (t === 'delete_last_tx') {
+      var lt = lastTx();
+      if (!lt) return { ok: false, msg: 'مفيش حركة أمسحها.' };
+      S.txs = (S.txs || []).filter(function (x) { return x.id !== lt.id; });
+      save('حذف حركة من المساعد');
+      render();
+      return { ok: true, msg: 'تم. اتمسحت آخر حركة: ' + (lt.cat || 'حركة') + ' · ' + egp(lt.amount) + '.' };
+    }
+    if (t === 'update_last_tx') {
+      var lt2 = lastTx();
+      if (!lt2) return { ok: false, msg: 'مفيش حركة أعدّلها.' };
+      for (var i = 0; i < S.txs.length; i++) {
+        if (S.txs[i].id === lt2.id) {
+          if (a.amount) S.txs[i].amount = Number(a.amount) || S.txs[i].amount;
+          if (a.cat) S.txs[i].cat = String(a.cat);
+          if (a.note !== undefined && a.note !== null && a.note !== '') S.txs[i].note = String(a.note);
+        }
+      }
+      save('تعديل حركة من المساعد');
+      render();
+      return { ok: true, msg: 'تم التعديل على آخر حركة.' };
+    }
+    return { ok: false, msg: 'عملية مش معروفة.' };
+  }
+
   function chatDayLabel(ts) {
     try {
       var d = new Date(Number(ts) || 0), now = new Date();
@@ -5800,7 +6087,7 @@ if ('serviceWorker' in navigator) {
   }
 
   /* ---------------- نسخة التطبيق + التحديث المضمون ---------------- */
-  var APP_V = '2026-12-16-14';
+  var APP_V = '2026-12-16-15';
   function msCheckVersion() {
     try {
       var x = new XMLHttpRequest();
