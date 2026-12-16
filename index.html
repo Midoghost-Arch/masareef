@@ -3054,6 +3054,32 @@ if ('serviceWorker' in navigator) {
       '<p class="hint">الأصوات والمساعد الصوتي والاشتراك والدعوات وفراد العيلة — كلها بتاعة التطبيق الأصلي ومش محتاجينها هنا.</p></section>';
   }
 
+  function runVoiceTest() {
+    var btn = document.getElementById('voiceTestBtn');
+    var out = document.getElementById('voiceTestOut');
+    var line = 'أهلاً يا ' + chatUser() + '، أنا مصاريفي. كده صوتي واضح؟';
+    function show(ok, code, detail) {
+      if (btn) { btn.disabled = false; btn.textContent = 'جرّب الصوت'; }
+      if (!out) return;
+      if (ok) { out.style.color = 'var(--green-d)'; out.textContent = 'الصوت شغال ✓ اتكلم بصوت جوجل.'; return; }
+      out.style.color = 'var(--red)';
+      out.textContent = 'الصوت مش شغال — [' + code + (detail ? ' · ' + detail : '') + ']';
+    }
+    if (btn) { btn.disabled = true; btn.textContent = 'بجرب…'; }
+    if (out) { out.style.color = 'var(--muted)'; out.textContent = 'بجرب الصوت دلوقتي…'; }
+    var vm = 'device';
+    try { vm = voiceMode(); } catch (e) { vm = 'device'; }
+    if (vm !== 'google') {
+      if (!arVoices().length) { voiceNote(true); show(false, 'nokey', 'مفيش مفتاح Gemini ولا صوت عربي على الموبايل'); return; }
+      speakLocal(line);
+      show(true, 200, '');
+      return;
+    }
+    ttsProbe = show;
+    try { chatSpeak(line, true); } catch (e) { ttsProbeDone(false, 'err', String(e && e.message || e)); }
+    setTimeout(function () { if (ttsProbe === show) ttsProbeDone(false, 'timeout', 'مفيش رد من جوجل خلال ١٥ ثانية'); }, 15000);
+  }
+
   function voicePickerHTML() {
     var arv = arVoices(), cur = '', i;
     try { cur = gemGet(LS_VOICE); } catch (e) { cur = ''; }
@@ -3068,7 +3094,8 @@ if ('serviceWorker' in navigator) {
       : 'الموبايل ده مفيهوش أي صوت عربي متسطّب، فصوت الموبايل مش هينفع. حط مفتاح Gemini واختار «صوت جوجل» وهو اللي هيقرا.';
     return '<p class="hint" style="margin-top:0' + (arv.length ? '' : ';color:var(--red)') + '">' + hint + '</p>' +
       '<div class="field"><label>الصوت</label><select data-voice id="setVoice">' + opts + '</select></div>' +
-      '<button class="btn-ghost" data-act="testVoice">جرّب الصوت</button>';
+      '<button class="btn-ghost" data-act="testVoice" id="voiceTestBtn">جرّب الصوت</button>' +
+      '<div class="hint" id="voiceTestOut" style="margin:6px 0 0;min-height:18px"></div>';
   }
 
   function assistTab() {
@@ -5044,12 +5071,7 @@ if ('serviceWorker' in navigator) {
       S.goals = S.goals.filter(function (g) { return g.id !== gid; });
       save('حذف هدف تحويش'); render(); toast('اتشال');
     } else if (act === 'testVoice') {
-      try {
-        var vm = voiceMode();
-        if (vm === 'google') chatSpeak('أهلاً يا ' + chatUser() + '، أنا مصاريفي. كده صوتي واضح؟', true);
-        else { if (!arVoices().length) voiceNote(true); speakLocal('أهلاً يا ' + chatUser() + '، أنا مصاريفي. كده صوتي واضح؟'); }
-      } catch (e) { }
-      render();
+      try { runVoiceTest(); } catch (e) { }
     } else if (act === 'saveGemKey') {
       var gk = document.getElementById('setGemKey');
       var gv = String((gk && gk.value) || '').trim();
@@ -5762,6 +5784,13 @@ if ('serviceWorker' in navigator) {
       chatPush('bot', 'صوت جوجل مش متاح دلوقتي (الكوتا خلصت) — هكمّل بالصوت العادي، وجرّب تاني بعد شوية.', true);
     } catch (e) { }
   }
+  var ttsProbe = null;
+  function ttsProbeDone(ok, code, detail) {
+    var f = ttsProbe;
+    ttsProbe = null;
+    if (!f) return;
+    try { f(ok, code, detail); } catch (e) { }
+  }
   function ttsErrSay(code, raw) {
     var s2 = String(raw || '');
     try { var j = JSON.parse(s2); if (j && j.error && j.error.message) s2 = String(j.error.message); } catch (e) { }
@@ -5773,6 +5802,7 @@ if ('serviceWorker' in navigator) {
             : code === 0 ? 'مفيش نت أو جوجل مش بيرد'
               : 'حصل خطأ';
     try { chatPush('bot', 'صوت جوجل مرجعش: ' + why + '. [' + (code || 'net') + (s2 ? ' · ' + s2 : '') + ']', true); } catch (e) { }
+    ttsProbeDone(false, code || 'net', s2 || why);
   }
   function ttsPlay(b64, mime, t, ck, cache) {
     try {
@@ -5827,7 +5857,7 @@ if ('serviceWorker' in navigator) {
           speakLocal(t);
           return;
         }
-        if (x.status === 429) { ttsQuotaNote(); speakLocal(t); return; }
+        if (x.status === 429) { ttsQuotaNote(); ttsProbeDone(false, 429, 'الكوتا خلصت'); speakLocal(t); return; }
         if (x.status !== 200) { ttsErrSay(x.status, x.responseText); speakLocal(t); return; }
         var b64 = '', mime = '';
         try {
@@ -5838,6 +5868,7 @@ if ('serviceWorker' in navigator) {
           }
         } catch (e) { }
         if (!b64) { ttsErrSay(200, 'جوجل رجّع رد من غير صوت'); speakLocal(t); return; }
+        ttsProbeDone(true, 200, '');
         ttsPlay(b64, mime, t, ck, true);
       };
       x.onerror = x.ontimeout = function () { ttsErrSay(0, 'network'); speakLocal(t); };
@@ -6566,7 +6597,7 @@ if ('serviceWorker' in navigator) {
   }
 
   /* ---------------- نسخة التطبيق + التحديث المضمون ---------------- */
-  var APP_V = '2026-12-16-23';
+  var APP_V = '2026-12-16-24';
   function msCheckVersion() {
     try {
       var x = new XMLHttpRequest();
