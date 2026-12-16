@@ -5158,7 +5158,8 @@ if ('serviceWorker' in navigator) {
     '0. ممنوع تقول أي رقم مش موجود في البيانات المرفقة. لو مش لاقي الرقم قول مش موجود. متجمعش ولا تحسب ولا تخمّن.\n' +
     '2. الأرقام كلها تيجي من «بيانات المستخدم» اللي تحت. ممنوع تخترع أي رقم.\n' +
     '3. لو السؤال محتاج رقم مش موجود، قول إنه مش مسجّل عنده.\n' +
-    '4. لو السؤال مش عن فلوسه أو عن التطبيق، قول بالحرف: «لسه متعلمتش ده — أنا بعرف أجاوب عن فلوسك بس».\n' +
+    '4. تقدر تجاوب على أي سؤال عام (معلومات، حساب، نصيحة، أي حاجة) — مش مقصور على فلوسه.\n' +
+    '4ب. لكن أي رقم مالي أو سعر لازم يكون من البيانات المرفقة. أسعار الدولار والدهب تاخدها من سطر «أسعار التطبيق» بس، وتقول معاها آخر تحديث. لو السطر بيقول مش متاح أو قديم، قول: «مش عندي سعر مباشر النهاردة — شوف تبويب الأسعار في التطبيق». ممنوع تجيب سعر من معرفتك.\n' +
     '5. متقولش إنك ذكاء اصطناعي ولا تشرح إزاي بتشتغل.\n' +
     '6. لو سأل عن نصيحة، اربطها بأرقامه الفعلية.\n' +
     '7. لو طلب تسجيل مصروف أو دخل أو تحويل أو إضافة خزنة أو حذف/تعديل آخر عملية، استخدم الدوال المتاحة (add_tx, transfer, add_wallet, delete_last_tx, update_last_tx).\n' +
@@ -5289,7 +5290,7 @@ if ('serviceWorker' in navigator) {
       return 'عندك ' + txs.length + ' حركة مسجلة، منها ' + mt.count + ' الشهر ده.';
     if (has(/سلام|ازيك|اهلا|هاي|صباح|مساء|ازاي حالك/))
       return 'أهلاً يا ' + chatUser() + '. اسألني عن رصيدك، مصاريف الشهر، أو أي حاجة في التطبيق.';
-    return 'لسه متعلمتش ده.\nأعرف أجاوبك عن: رصيدك وخزنك، مصاريف الشهر، دخلك، أكتر حاجة بتصرف فيها، فاضل إيه في ميزانية الشهر، الالتزامات، الدهب، الزكاة، وأي حاجة في التطبيق نفسه.';
+    return 'محتاج مفتاح Gemini عشان أجاوبك على الأسئلة العامة دي. من غير مفتاح بعرف أجاوبك عن: رصيدك وخزنك، مصاريف الشهر، دخلك، أكتر حاجة بتصرف فيها، فاضل إيه في ميزانية الشهر، الالتزامات، الدهب، والزكاة.';
   }
 
   function chatBalance() {
@@ -5579,7 +5580,8 @@ if ('serviceWorker' in navigator) {
         if (convOn && !chatTtsOn()) convAfterSpeak();
         return;
       }
-      if (ans && !chatNumGuard(ans, ctx)) {
+      var moneyish = /ج\.م|جنيه|دولار|سعر|رصيد|محفظة|خزنة/.test(String(ans || ''));
+      if (ans && moneyish && !chatNumGuard(ans, ctx)) {
         var safe = '';
         try { safe = chatAnswer(text); } catch (e) { safe = 'مش قادر أتأكد من الأرقام دي. بص على شاشة المحافظ.'; }
         done(safe);
@@ -5601,6 +5603,18 @@ if ('serviceWorker' in navigator) {
   function chatCtx() {
     var wallets = S.wallets || [], m = thisMonth(), mt = monthTotals(m), out = [];
     for (var i = 0; i < wallets.length; i++) out.push(wallets[i].name + ': ' + egp(walletBalance(wallets[i])));
+    var priceLine = '';
+    try {
+      var g = goldData(), f = fxData(), usd = 0;
+      if (g && g.usdEgp) usd = g.usdEgp;
+      else if (f && f.rates && f.rates.USD) usd = f.rates.USD;
+      var at = priceAt(), when = at ? arTime(at) : '';
+      var unsure = pricesUnsure() || goldIsStale();
+      priceLine = '\nأسعار التطبيق: الدولار = ' + (usd ? dec2(usd) + ' ج.م' : 'مش متاح') +
+        ' | الدهب عيار 21 = ' + (g && g.p21 ? num(g.p21) + ' ج.م للجرام' : 'مش متاح') +
+        (when ? ' | آخر تحديث: ' + when : '') +
+        (unsure ? ' | الحالة: قديمة أو محفوظة' : ' | الحالة: محدّثة');
+    } catch (e) { }
     var catsOut = [];
     try {
       catsOut = (S.cats && S.cats.expense ? S.cats.expense : []).slice(0, 12);
@@ -5615,6 +5629,7 @@ if ('serviceWorker' in navigator) {
       '\nعدد الحركات: ' + (S.txs || []).length +
       '\nالتصنيفات المتاحة: ' + (catsOut.join('، ') || 'أخرى') +
       '\nتاريخ النهاردة: ' + todayISO() +
+      priceLine +
       '\nآخر حركة: ' + (function () {
         var lt = lastTx();
         return lt ? ((lt.type === 'in' ? 'دخل' : 'مصروف') + ' ' + egp(lt.amount) + ' ' + (lt.cat || '') + ' ' + fmtDay(lt.date)) : 'مفيش';
@@ -6159,7 +6174,7 @@ if ('serviceWorker' in navigator) {
   }
 
   /* ---------------- نسخة التطبيق + التحديث المضمون ---------------- */
-  var APP_V = '2026-12-16-16';
+  var APP_V = '2026-12-16-17';
   function msCheckVersion() {
     try {
       var x = new XMLHttpRequest();
