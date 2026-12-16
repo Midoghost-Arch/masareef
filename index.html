@@ -5117,6 +5117,17 @@ if ('serviceWorker' in navigator) {
         }
       },
       {
+        name: 'open_screen',
+        description: 'فتح شاشة جوه التطبيق (المحافظ، العمليات، الرئيسية، التقرير، الالتزامات، الأدوات)',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            screen: { type: 'STRING', enum: ['wallets', 'txs', 'home', 'report', 'dues', 'tools'], description: 'الشاشة المطلوبة' }
+          },
+          required: ['screen']
+        }
+      },
+      {
         name: 'delete_last_tx',
         description: 'حذف آخر عملية مسجلة في الدفتر',
         parameters: { type: 'OBJECT', properties: {} }
@@ -5144,6 +5155,7 @@ if ('serviceWorker' in navigator) {
   var CHAT_SYSTEM = 'أنت «مساعد مصاريفي» — مساعد مالي جوه تطبيق مصاريفي لمستخدم مصري.\n' +
     'قواعد صارمة:\n' +
     '1. تجاوب بالعامية المصرية، قصير ومباشر (٢-٤ جمل كتير).\n' +
+    '0. ممنوع تقول أي رقم مش موجود في البيانات المرفقة. لو مش لاقي الرقم قول مش موجود. متجمعش ولا تحسب ولا تخمّن.\n' +
     '2. الأرقام كلها تيجي من «بيانات المستخدم» اللي تحت. ممنوع تخترع أي رقم.\n' +
     '3. لو السؤال محتاج رقم مش موجود، قول إنه مش مسجّل عنده.\n' +
     '4. لو السؤال مش عن فلوسه أو عن التطبيق، قول بالحرف: «لسه متعلمتش ده — أنا بعرف أجاوب عن فلوسك بس».\n' +
@@ -5567,6 +5579,12 @@ if ('serviceWorker' in navigator) {
         if (convOn && !chatTtsOn()) convAfterSpeak();
         return;
       }
+      if (ans && !chatNumGuard(ans, ctx)) {
+        var safe = '';
+        try { safe = chatAnswer(text); } catch (e) { safe = 'مش قادر أتأكد من الأرقام دي. بص على شاشة المحافظ.'; }
+        done(safe);
+        return;
+      }
       done(ans);
     }, function (msg) {
       if (think && think.parentNode) think.parentNode.removeChild(think);
@@ -5747,6 +5765,8 @@ if ('serviceWorker' in navigator) {
     } else if (t === 'add_wallet') {
       rows.push(['اسم الخزنة', String(a.name || '')]);
       rows.push(['الرصيد الافتتاحي', egp(Number(a.opening) || 0)]);
+    } else if (t === 'open_screen') {
+      rows.push(['الشاشة', chatScreenLabel(a.screen)]);
     } else if (t === 'delete_last_tx') {
       var lt = lastTx();
       rows.push(['هيمسح', lt ? ((lt.cat || 'حركة') + ' · ' + egp(lt.amount) + ' · ' + fmtDay(lt.date)) : 'مفيش حركات']);
@@ -5759,11 +5779,33 @@ if ('serviceWorker' in navigator) {
     }
     return rows;
   }
+  function chatScreenLabel(code) {
+    var c = String(code || '');
+    if (c === 'wallets' || c === 'home') return 'الرئيسية (المحافظ)';
+    if (c === 'txs') return 'العمليات';
+    if (c === 'report') return 'التقرير';
+    if (c === 'dues') return 'الالتزامات';
+    if (c === 'tools') return 'الأدوات';
+    return 'الرئيسية';
+  }
+  function chatGoScreen(code) {
+    var c = String(code || '');
+    var v = (c === 'wallets') ? 'home' : (c === 'txs' || c === 'report' || c === 'dues' || c === 'tools') ? c : 'home';
+    try {
+      if (v !== 'home' && ui.view !== v) navPush();
+      ui.view = v;
+      render();
+      window.scrollTo(0, 0);
+      chatClose();
+    } catch (e) { }
+  }
+
   function chatActionTitle(call) {
     var t = String(call.name || '');
     if (t === 'add_tx') return ((call.args || {}).type === 'in') ? 'دخل جديد' : 'مصروف جديد';
     if (t === 'transfer') return 'تحويل بين خزنتين';
     if (t === 'add_wallet') return 'خزنة جديدة';
+    if (t === 'open_screen') return 'فتح شاشة';
     if (t === 'delete_last_tx') return 'حذف آخر عملية';
     if (t === 'update_last_tx') return 'تعديل آخر عملية';
     return 'عملية';
@@ -5771,7 +5813,7 @@ if ('serviceWorker' in navigator) {
   function chatShowAction(call, preText) {
     if (preText) chatPush('bot', preText, true);
     var t = String(call.name || '');
-    var known = ['add_tx', 'transfer', 'add_wallet', 'delete_last_tx', 'update_last_tx'];
+    var known = ['add_tx', 'transfer', 'add_wallet', 'delete_last_tx', 'update_last_tx', 'open_screen'];
     if (known.indexOf(t) < 0) { chatPush('bot', 'مش فاهم العملية دي. جرّب تقولها بطريقة تانية.', true); return; }
 
     var w1 = t === 'add_tx' ? chatFindWallet((call.args || {}).wallet) : null;
@@ -5859,6 +5901,10 @@ if ('serviceWorker' in navigator) {
       render();
       return { ok: true, msg: 'تم. اتحوّل ' + egp(am2) + ' من ' + f.name + ' لـ' + to.name + '. ' + f.name + ' بقى فيها ' + egp(walletBalance(f)) + '، و' + to.name + ' بقى فيها ' + egp(walletBalance(to)) + '.' };
     }
+    if (t === 'open_screen') {
+      chatGoScreen(a.screen);
+      return { ok: true, msg: 'فتحتلك ' + chatScreenLabel(a.screen) + '.' };
+    }
     if (t === 'add_wallet') {
       var nm = String(a.name || '').trim();
       if (!nm) return { ok: false, msg: 'محتاج اسم الخزنة.' };
@@ -5893,6 +5939,30 @@ if ('serviceWorker' in navigator) {
       return { ok: true, msg: 'تم التعديل على آخر حركة.' };
     }
     return { ok: false, msg: 'عملية مش معروفة.' };
+  }
+
+  function chatNums(str) {
+    var t = String(str || '').replace(/[٠-٩]/g, function (d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); });
+    return t.match(/\d+(?:[.,]\d+)*/g) || [];
+  }
+  function chatNumGuard(reply, ctx) {
+    var allow = {}, i, v;
+    var base = chatNums(ctx);
+    for (i = 0; i < base.length; i++) {
+      v = base[i].replace(/[.,]/g, '');
+      allow[v] = 1;
+      allow[String(Number(v))] = 1;
+    }
+    var got = chatNums(reply);
+    for (i = 0; i < got.length; i++) {
+      v = got[i].replace(/[.,]/g, '');
+      var n = Number(v);
+      if (!isFinite(n)) continue;
+      if (n <= 31) continue;
+      if (v.length === 4 && n >= 2000 && n <= 2100) continue;
+      if (!allow[v]) return false;
+    }
+    return true;
   }
 
   function chatDayLabel(ts) {
@@ -5945,6 +6015,7 @@ if ('serviceWorker' in navigator) {
         '<span class="ch-ic">' + CHAT_FACE + '</span>' +
         '<b>' + ASSIST_NAME + '</b>' +
         '<button class="ch-logbtn" type="button" id="chLogBtn">السجل</button>' +
+        '<button class="ch-logbtn" type="button" id="chWalBtn">المحافظ</button>' +
         '<button class="ch-x" type="button" id="chTts" aria-label="الصوت" style="margin-inline-start:auto">' + (chatTtsOn() ? CHAT_SPK_ON : CHAT_SPK_OFF) + '</button>' +
         '<button class="ch-x" type="button" id="chKey" aria-label="مفتاح Gemini" style="margin-inline-start:6px">' + ICON.key + '</button>' +
         '<button class="ch-x" type="button" id="chClose" aria-label="إغلاق" style="margin-inline-start:6px">' + CHAT_X + '</button>' +
@@ -5983,6 +6054,7 @@ if ('serviceWorker' in navigator) {
 
     document.getElementById('chClose').addEventListener('click', function () { chatClose(); });
     document.getElementById('chLogBtn').addEventListener('click', function () { try { chatShowLog(); } catch (e) { } });
+    document.getElementById('chWalBtn').addEventListener('click', function () { try { chatGoScreen('wallets'); } catch (e) { } });
     document.getElementById('chLogBack').addEventListener('click', function () {
       try { document.getElementById('chLogPanel').classList.add('hidden'); } catch (e) { }
     });
@@ -6087,7 +6159,7 @@ if ('serviceWorker' in navigator) {
   }
 
   /* ---------------- نسخة التطبيق + التحديث المضمون ---------------- */
-  var APP_V = '2026-12-16-15';
+  var APP_V = '2026-12-16-16';
   function msCheckVersion() {
     try {
       var x = new XMLHttpRequest();
