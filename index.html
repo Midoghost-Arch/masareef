@@ -3057,16 +3057,16 @@ if ('serviceWorker' in navigator) {
   function voicePickerHTML() {
     var arv = arVoices(), cur = '', i;
     try { cur = gemGet(LS_VOICE); } catch (e) { cur = ''; }
-    if (!arv.length) {
-      return '<p class="hint" style="margin-top:0;color:var(--red)">مفيش صوت عربي متاح على الموبايل دلوقتي. نزّله من إعدادات الجهاز ← النطق ← أصوات جوجل، وبعدها اعمله تحديث للصفحة.</p>' +
-        '<button class="btn-ghost" data-act="testVoice">جرّب تاني</button>';
-    }
-    var opts = '<option value="">تلقائي (أفضل صوت عربي)</option>';
+    var opts = '<option value="auto"' + (!cur || cur === 'auto' ? ' selected' : '') + '>تلقائي (جوجل لو فيه مفتاح، وإلا صوت الموبايل)</option>' +
+      '<option value="google"' + (cur === 'google' ? ' selected' : '') + '>صوت جوجل (يحتاج مفتاح)' + (chatHasKey() ? '' : ' — مفيش مفتاح دلوقتي') + '</option>';
     for (i = 0; i < arv.length; i++) {
       var nm = String(arv[i].name || ''), lg = String(arv[i].lang || '');
       opts += '<option value="' + esc(nm) + '"' + (nm === cur ? ' selected' : '') + '>' + esc(nm + ' — ' + lg) + '</option>';
     }
-    return '<p class="hint" style="margin-top:0">الصوت اللي بيقرا ردود المساعد من غير مفتاح. لو سمعته غلط، اختار صوت عربي تاني من القائمة.</p>' +
+    var hint = arv.length
+      ? 'الصوت اللي بيقرا ردود المساعد. «صوت جوجل» بيشتغل لما يكون فيه مفتاح، وهو أحسن من صوت الموبايل.'
+      : 'الموبايل ده مفيهوش أي صوت عربي متسطّب، فصوت الموبايل مش هينفع. حط مفتاح Gemini واختار «صوت جوجل» وهو اللي هيقرا.';
+    return '<p class="hint" style="margin-top:0' + (arv.length ? '' : ';color:var(--red)') + '">' + hint + '</p>' +
       '<div class="field"><label>الصوت</label><select data-voice id="setVoice">' + opts + '</select></div>' +
       '<button class="btn-ghost" data-act="testVoice">جرّب الصوت</button>';
   }
@@ -5134,7 +5134,8 @@ if ('serviceWorker' in navigator) {
   var GEM_MODEL_LS = 'masareef.gemini.model2';
   var GEM_API = 'https://generativelanguage.googleapis.com/v1beta';
   var GEM_TEXT_MODELS = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'];
-  var GEM_TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
+  var GEM_TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-2.5-flash-preview-tts'];
+  var TTS_PROMPT = 'اقرأ النص التالي بصوت مصري طبيعي وواضح: ';
   var GEM_TTS_VOICE = 'Achird';
   var TTS_GAP = 5000;          /* أقل مدة بين طلبين صوت */
   var TTS_CACHE_MAX = 6;       /* كام رد محفوظ بصوته */
@@ -5716,6 +5717,14 @@ if ('serviceWorker' in navigator) {
     for (i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
     return 'h' + h.toString(36) + 'x' + t.length;
   }
+  /* مين بيقرا: جوجل (محتاج مفتاح) ولا صوت الموبايل */
+  function voiceMode() {
+    var want = '';
+    try { want = gemGet(LS_VOICE); } catch (e) { want = ''; }
+    if (want === 'google') return chatHasKey() ? 'google' : 'device';
+    if (!want || want === 'auto') return chatHasKey() ? 'google' : 'device';
+    return 'device';
+  }
   function ttsCacheGet(t) {
     try { return LS ? (LS.getItem('masareef.tts.' + ttsHash(t)) || '') : ''; } catch (e) { return ''; }
   }
@@ -5745,7 +5754,7 @@ if ('serviceWorker' in navigator) {
       chatPush('bot', 'صوت جوجل مش متاح دلوقتي (الكوتا خلصت) — هكمّل بالصوت العادي، وجرّب تاني بعد شوية.', true);
     } catch (e) { }
   }
-  function ttsPlay(b64, mime, t, cache) {
+  function ttsPlay(b64, mime, t, ck, cache) {
     try {
       var u = URL.createObjectURL(pcmWavBlob(b64, mime || 'audio/wav'));
       var a = chatAudio();
@@ -5757,51 +5766,59 @@ if ('serviceWorker' in navigator) {
       a.onended = function () { convAfterSpeak(); };
       var pr = a.play();
       if (pr && pr.catch) pr.catch(function () { convAfterSpeak(); speakLocal(t); });
-      if (cache) ttsCachePut(t, b64, mime);
+      if (cache) ttsCachePut(ck || t, b64, mime);
     } catch (e) { speakLocal(t); }
   }
   function chatSpeak(text) {
     var t = String(text || '').replace(/\s+/g, ' ').trim();
     if (!t) return;
-    var hit = ttsCacheGet(t);
+    var mode = voiceMode();
+    var ck = mode + '|' + t;
+    var hit = ttsCacheGet(ck);
     if (hit) {
       try {
         var o = JSON.parse(hit);
-        if (o && o.d) { ttsPlay(o.d, o.m, t, false); return; }
+        if (o && o.d) { ttsPlay(o.d, o.m, t, ck, false); return; }
       } catch (e) { }
     }
-    if (!chatHasKey()) { speakLocal(t); return; }
+    if (mode !== 'google') { speakLocal(t); return; }
     if (!ttsCanAsk()) { speakLocal(t); return; }
     gemSet('masareef.tts.last', String(Date.now()));
-    var model = GEM_TTS_MODELS[0];
-    var payload = {
-      contents: [{ parts: [{ text: t.slice(0, 500) }] }],
-      generationConfig: {
-        responseModalities: ['AUDIO'],
-        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: GEM_TTS_VOICE } } }
-      }
-    };
-    var x = new XMLHttpRequest();
-    x.open('POST', GEM_API + '/models/' + model + ':generateContent', true);
-    x.setRequestHeader('Content-Type', 'application/json');
-    try { x.setRequestHeader('x-goog-api-key', gemKey()); } catch (e) { }
-    x.timeout = 30000;
-    x.onload = function () {
-      if (x.status === 429) { ttsQuotaNote(); speakLocal(t); return; }
-      if (x.status !== 200) { speakLocal(t); return; }
-      var b64 = '', mime = '';
-      try {
-        var d = JSON.parse(x.responseText || '{}');
-        var parts = (((d.candidates || [])[0] || {}).content || {}).parts || [];
-        for (var i = 0; i < parts.length; i++) {
-          if (parts[i].inlineData && parts[i].inlineData.data) { b64 = parts[i].inlineData.data; mime = parts[i].inlineData.mimeType || ''; }
+    var ti = 0;
+    function ttsNext() {
+      if (ti >= GEM_TTS_MODELS.length) { speakLocal(t); return; }
+      var model = GEM_TTS_MODELS[ti++];
+      var payload = {
+        contents: [{ parts: [{ text: TTS_PROMPT + t.slice(0, 480) }] }],
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: GEM_TTS_VOICE } } }
         }
-      } catch (e) { }
-      if (!b64) { speakLocal(t); return; }
-      ttsPlay(b64, mime, t, true);
-    };
-    x.onerror = x.ontimeout = function () { speakLocal(t); };
-    try { x.send(JSON.stringify(payload)); } catch (e) { speakLocal(t); }
+      };
+      var x = new XMLHttpRequest();
+      x.open('POST', GEM_API + '/models/' + model + ':generateContent', true);
+      x.setRequestHeader('Content-Type', 'application/json');
+      try { x.setRequestHeader('x-goog-api-key', gemKey()); } catch (e) { }
+      x.timeout = 30000;
+      x.onload = function () {
+        if (x.status === 404) { ttsNext(); return; }
+        if (x.status === 429) { ttsQuotaNote(); speakLocal(t); return; }
+        if (x.status !== 200) { speakLocal(t); return; }
+        var b64 = '', mime = '';
+        try {
+          var d = JSON.parse(x.responseText || '{}');
+          var parts = (((d.candidates || [])[0] || {}).content || {}).parts || [];
+          for (var i = 0; i < parts.length; i++) {
+            if (parts[i].inlineData && parts[i].inlineData.data) { b64 = parts[i].inlineData.data; mime = parts[i].inlineData.mimeType || ''; }
+          }
+        } catch (e) { }
+        if (!b64) { speakLocal(t); return; }
+        ttsPlay(b64, mime, t, ck, true);
+      };
+      x.onerror = x.ontimeout = function () { speakLocal(t); };
+      try { x.send(JSON.stringify(payload)); } catch (e) { speakLocal(t); }
+    }
+    ttsNext();
   }
 
   function chatBody() { return document.getElementById('chBody'); }
@@ -6524,7 +6541,7 @@ if ('serviceWorker' in navigator) {
   }
 
   /* ---------------- نسخة التطبيق + التحديث المضمون ---------------- */
-  var APP_V = '2026-12-16-21';
+  var APP_V = '2026-12-16-22';
   function msCheckVersion() {
     try {
       var x = new XMLHttpRequest();
