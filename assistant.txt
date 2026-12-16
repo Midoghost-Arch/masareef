@@ -1,0 +1,127 @@
+/**
+ * وسيط مصاريفي — Google Apps Script (بديل Cloudflare Worker)
+ * ---------------------------------------------------------
+ * بيتنشر كـWeb app ويعمل نفس شغل الـWorker:
+ *   POST  { q, ctx }            -> { answer }
+ *   POST  { mode:'tts', t }     -> { audio: "<base64 wav>" }
+ *
+ * الإعداد:
+ *   1) Project Settings -> Script properties:
+ *        GEMINI_API_KEY = مفتاح Gemini
+ *        MODEL          = (اختياري) gemini-2.5-flash
+ *        TTS_MODEL      = (اختياري) gemini-2.5-flash-preview-tts
+ *        TTS_VOICE      = (اختياري) Kore
+ *   2) Deploy -> New deployment -> Web app
+ *        Execute as: Me   |   Who has access: Anyone
+ */
+
+var ALLOWED = 'https://midoghost-arch.github.io';
+var MAX_CALLS_PER_HOUR = 40;
+
+var SYSTEM = 'أنت «مساعد مصاريفي» — مساعد مالي جوه تطبيق مصاريفي لمستخدم مصري.\n' +
+  'قواعد صارمة:\n' +
+  '1. تجاوب بالعامية المصرية، قصير ومباشر (٢-٤ جمل كتير).\n' +
+  '2. الأرقام كلها تيجي من «بيانات المستخدم» اللي تحت. ممنوع تخترع أي رقم.\n' +
+  '3. لو السؤال محتاج رقم مش موجود، قول إنه مش مسجّل عنده.\n' +
+  '4. لو السؤال مش عن فلوسه أو عن التطبيق، قول بالحرف: «لسه متعلمتش ده — أنا بعرف أجاوب عن فلوسك بس».\n' +
+  '5. متقولش إنك ذكاء اصطناعي ولا تشرح إزاي بتشتغل.\n' +
+  '6. لو سأل عن نصيحة، اربطها بأرقامه الفعلية.';
+
+function out_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet(e) {
+  return out_({ ok: true, service: 'masareef-proxy' });
+}
+
+function doPost(e) {
+  try {
+    var body = {};
+    try { body = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) { return out_({ error: 'json' }); }
+
+    var props = PropertiesService.getScriptProperties();
+    var key = props.getProperty('GEMINI_API_KEY');
+    if (!key) return out_({ error: 'no-key', answer: 'المساعد مش متظبط على السيرفر.' });
+
+    if (!rateOk_(props)) return out_({ error: 'rate', answer: 'استنى شوية وجرّب تاني بعد ساعة.' });
+
+    if (body.mode === 'tts') return tts_(String(body.t || ''), key, props);
+    return ask_(String(body.q || ''), String(body.ctx || ''), key, props);
+  } catch (err) {
+    return out_({ error: 'fail', detail: String(err).slice(0, 200) });
+  }
+}
+
+function rateOk_(props) {
+  var k = 'hits_' + Utilities.formatDate(new Date(), 'GMT', 'yyyyMMddHH');
+  var n = Number(props.getProperty(k) || 0) + 1;
+  props.setProperty(k, String(n));
+  return n <= MAX_CALLS_PER_HOUR;
+}
+
+function ask_(q, ctx, key, props) {
+  q = q.slice(0, 500).trim();
+  ctx = ctx.slice(0, 4000);
+  if (!q) return out_({ error: 'empty' });
+
+  var model = props.getProperty('MODEL') || 'gemini-2.5-flash';
+  var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent';
+  var payload = {
+    systemInstruction: { parts: [{ text: SYSTEM }] },
+    contents: [{ role: 'user', parts: [{ text: 'بيانات المستخدم:\n' + ctx + '\n\nسؤاله: ' + q }] }],
+    generationConfig: { temperature: 0.2, maxOutputTokens: 400 }
+  };
+  var res = UrlFetchApp.fetch(url, {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { 'x-goog-api-key': key },
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true
+  });
+  var code = res.getResponseCode();
+  var text = res.getContentText();
+  if (code !== 200) return out_({ error: 'upstream', status: code, detail: String(text).slice(0, 300) });
+
+  var data = JSON.parse(text);
+  var parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
+  var answer = parts.map(function (p) { return p.text || ''; }).join('').trim();
+  return out_({ answer: answer || 'مش قادر أرد دلوقتي.' });
+}
+
+function tts_(t, key, props) {
+  t = t.slice(0, 600).trim();
+  if (!t) return out_({ error: 'empty' });
+  var model = props.getProperty('TTS_MODEL') || 'gemini-2.5-flash-preview-tts';
+  var voice = props.getProperty('TTS_VOICE') || 'Kore';
+  var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent';
+  var payload = {
+    contents: [{ parts: [{ text: t }] }],
+    generationConfig: {
+      responseModalities: ['AUDIO'],
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } }
+    }
+  };
+  var res = UrlFetchApp.fetch(url, {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { 'x-goog-api-key': key },
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true
+  });
+  if (res.getResponseCode() !== 200) {
+    return out_({ error: 'tts-upstream', status: res.getResponseCode(), detail: String(res.getContentText()).slice(0, 300) });
+  }
+  var data = JSON.parse(res.getContentText());
+  var parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
+  var b64 = '', mime = 'audio/L16;rate=24000';
+  for (var i = 0; i < parts.length; i++) {
+    if (parts[i].inlineData && parts[i].inlineData.data) {
+      b64 = parts[i].inlineData.data;
+      mime = parts[i].inlineData.mimeType || mime;
+    }
+  }
+  if (!b64) return out_({ error: 'tts-empty' });
+  return out_({ audio: b64, mime: mime });
+}
