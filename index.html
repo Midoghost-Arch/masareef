@@ -5195,15 +5195,7 @@ if ('serviceWorker' in navigator) {
         return;
       } catch (e) { }
     }
-    try {
-      if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
-        var sp = new SpeechSynthesisUtterance(t);
-        sp.lang = TTS_VOICE;
-        sp.rate = 1;
-        window.speechSynthesis.cancel();
-        window.speechSynthesis.speak(sp);
-      }
-    } catch (e) { }
+    /* الصوت من الـWorker بس — صوت التليفون المحلي بيطلع مكسر */
   }
 
   function chatBody() { return document.getElementById('chBody'); }
@@ -5215,7 +5207,7 @@ if ('serviceWorker' in navigator) {
     var d = document.createElement('div');
     d.className = 'ch-b ' + (role === 'me' ? 'me' : 'bot') + (cls ? ' ' + cls : '');
     d.textContent = text;
-    if (role !== 'me' && !cls) {
+    if (role !== 'me' && !cls && ASSIST_TTS) {
       try {
         var b = document.createElement('button');
         b.type = 'button';
@@ -5424,7 +5416,7 @@ if ('serviceWorker' in navigator) {
   }
 
   /* ---------------- نسخة التطبيق + التحديث المضمون ---------------- */
-  var APP_V = '2026-12-16-4';
+  var APP_V = '2026-12-16-5';
   function msCheckVersion() {
     try {
       var x = new XMLHttpRequest();
