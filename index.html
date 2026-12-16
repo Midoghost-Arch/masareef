@@ -626,6 +626,15 @@ table.rt tfoot td{border-bottom:0;font-weight:700;padding-top:10px}
 #msChat #chKeySave{background:var(--green);color:#fff}
 #msChat #chKeyDel{background:var(--bg);color:var(--red);border:1px solid var(--line)}
 #msChat .ch-key p{margin:0;font-size:11.5px;color:var(--muted);line-height:1.5}
+#msChat .ch-logbtn{background:rgba(255,255,255,.18);color:#fff;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;margin-inline-start:6px}
+#msChat .ch-log{position:absolute;inset:0;background:var(--bg);z-index:6;display:flex;flex-direction:column}
+#msChat .ch-log.hidden{display:none!important}
+#msChat .ch-logtop{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:var(--green);color:#fff}
+#msChat .ch-logtop b{font-size:16px;font-weight:800}
+#msChat .ch-logtop button{background:rgba(255,255,255,.18);color:#fff;border-radius:11px;padding:7px 12px;font-size:13px;font-weight:700}
+#msChat .ch-logtop .ch-logclear{margin-inline-start:auto;color:#ffe0e0}
+#msChat .ch-logbody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px;display:flex;flex-direction:column;gap:9px}
+#msChat .ch-logday{font-size:11.5px;color:var(--muted);font-weight:700;text-align:center;margin:6px 0 2px}
 #msChat .ch-spk{margin-top:6px;display:flex;align-items:center;gap:5px;background:none;border:0;padding:0;color:var(--green-d);font-size:12.5px;font-weight:700}
 #msChat .ch-spk svg{width:17px;height:17px}
 #msChat .ch-foot{
@@ -5323,6 +5332,7 @@ if ('serviceWorker' in navigator) {
       if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
       var sp = new SpeechSynthesisUtterance(t);
       sp.lang = TTS_VOICE;
+      if (convOn) { convSpeaking = true; sp.onend = function () { convAfterSpeak(); }; }
       window.speechSynthesis.cancel();
       window.speechSynthesis.speak(sp);
     } catch (e) { }
@@ -5382,9 +5392,11 @@ if ('serviceWorker' in navigator) {
           if (!a) { speakLocal(t); return; }
           a.volume = 1;
           a.src = u;
-          a.onerror = function () { speakLocal(t); };
+          convSpeaking = convOn;
+          a.onerror = function () { convAfterSpeak(); speakLocal(t); };
+          a.onended = function () { convAfterSpeak(); };
           var pr = a.play();
-          if (pr && pr.catch) pr.catch(function () { speakLocal(t); });
+          if (pr && pr.catch) pr.catch(function () { convAfterSpeak(); speakLocal(t); });
         } catch (e) { speakLocal(t); }
       };
       x.onerror = x.ontimeout = function () { speakLocal(t); };
@@ -5444,6 +5456,7 @@ if ('serviceWorker' in navigator) {
     inp.value = '';
     chatPush('me', text, true);
     chatBusy(true);
+    chatSending = true;
     var think = chatBubble('bot', 'بفكر…', 'think');
     var b = chatBody();
     if (b) { b.appendChild(think); chatScroll(); }
@@ -5451,7 +5464,10 @@ if ('serviceWorker' in navigator) {
       if (think && think.parentNode) think.parentNode.removeChild(think);
       chatPush('bot', String(ans || 'مفيش رد'), true);
       chatBusy(false);
+      chatSending = false;
+      convFails = 0;
       if (chatTtsOn()) { try { chatSpeak(String(ans || '')); } catch (e) { } }
+      else if (convOn) { convAfterSpeak(); }
     }
     if (!chatHasKey()) {
       setTimeout(function () {
@@ -5465,6 +5481,12 @@ if ('serviceWorker' in navigator) {
       if (think && think.parentNode) think.parentNode.removeChild(think);
       chatPush('bot', msg, true);
       chatBusy(false);
+      chatSending = false;
+      if (convOn) {
+        convFails++;
+        if (convFails >= 2) { convStop('قفلت المحادثة — فيه مشكلة في الرد.'); return; }
+        convAfterSpeak();
+      }
     });
   }
   function chatCtx() {
@@ -5481,11 +5503,17 @@ if ('serviceWorker' in navigator) {
 
   /* ---------- المايك ---------- */
   var chatRec = null, chatHeard = '';
+  var convOn = false, convSpeaking = false, convTimer = null, convWarned = 0, chatSending = false, convFails = 0;
+
   function chatListening(on) {
     var bar = document.getElementById('chListen');
     var inp = document.getElementById('chInput');
     if (bar) bar.classList.toggle('hidden', !on);
     if (inp) inp.classList.toggle('hidden', !!on);
+    var lt = document.querySelector('#chListen .ch-lt');
+    if (lt) lt.textContent = convOn ? 'بسمعك… اتكلم (المحادثة شغالة)' : 'بتسمعك… اتكلّم';
+    var mic = document.getElementById('chMic');
+    if (mic) mic.classList.toggle('rec', !!on);
     chatFit();
   }
   function chatMicStop() {
@@ -5493,10 +5521,36 @@ if ('serviceWorker' in navigator) {
     chatRec = null;
     chatListening(false);
   }
-  function chatMic() {
+  function convStop(msg) {
+    convOn = false;
+    convSpeaking = false;
+    if (convTimer) { clearTimeout(convTimer); convTimer = null; }
+    chatMicStop();
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { }
+    if (msg) { try { toast(msg); } catch (e) { } }
+  }
+  function convAfterSpeak() {
+    convSpeaking = false;
+    if (!convOn) return;
+    setTimeout(function () { if (convOn && !convSpeaking && !chatSending) convListen(); }, 300);
+  }
+  function convStart() {
     var R = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!R) { chatPush('bot', 'المتصفح ده مش بيدعم الكلام. اكتب سؤالك في المربع.', true); return; }
-    if (chatRec) { chatMicStop(); return; }
+    if (!R) {
+      if (!convWarned) {
+        convWarned = 1;
+        chatPush('bot', 'المحادثة الصوتية مش مدعومة في المتصفح ده — تقدر تكتب سؤالك عادي.', true);
+      }
+      return;
+    }
+    convOn = true;
+    convListen();
+  }
+  function convListen() {
+    if (!convOn || convSpeaking || chatSending) return;
+    var R = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!R) { convStop(); return; }
+    try { if (chatRec) { chatRec.onend = null; chatRec.abort(); chatRec = null; } } catch (e) { }
     try {
       var r = new R();
       chatRec = r;
@@ -5509,26 +5563,89 @@ if ('serviceWorker' in navigator) {
         var txt = '';
         try { txt = String(ev.results[0][0].transcript || ''); } catch (e) { txt = ''; }
         chatHeard = txt;
-        chatMicStop();
-        if (!txt) { chatPush('bot', 'مسمعتش حاجة. جرّب تاني أو اكتب.', true); return; }
+        if (convTimer) { clearTimeout(convTimer); convTimer = null; }
+        try { r.onend = null; r.stop(); } catch (e) { }
+        chatRec = null;
+        if (!txt) { if (convOn) setTimeout(convListen, 400); return; }
         var inp = document.getElementById('chInput');
         if (inp) inp.value = txt;
+        chatListening(false);
         chatSend();
       };
-      r.onerror = function () {
-        chatMicStop();
-        chatPush('bot', 'مسمعتكش كويس. جرّب تاني أو اكتب سؤالك.', true);
+      r.onerror = function (e) {
+        var code = String((e && e.error) || '');
+        if (code === 'not-allowed' || code === 'service-not-allowed') { convStop('محتاج إذن المايك عشان المحادثة تشتغل.'); return; }
+        if (code === 'audio-capture') { convStop('مفيش مايك متاح.'); return; }
+        /* no-speech أو غيره: نكمل ونحاول تاني لو لسه في الوقت */
       };
-      r.onend = function () { chatListening(false); chatRec = null; };
+      r.onend = function () {
+        chatRec = null;
+        if (!convOn || convSpeaking || chatSending) return;
+        setTimeout(function () { if (convOn && !convSpeaking && !chatSending) convListen(); }, 500);
+      };
       chatListening(true);
       r.start();
+      if (convTimer) clearTimeout(convTimer);
+      convTimer = setTimeout(function () {
+        convTimer = null;
+        if (convOn && !convSpeaking && !chatSending) convStop('مسمعتش كلام — قفلت المحادثة. دوس المايك لو عايز تكمّل.');
+      }, 12000);
     } catch (e) {
-      chatMicStop();
-      chatPush('bot', 'مش قادر أفتح المايك. اتأكد إن المتصفح مسموح له بالميكروفون.', true);
+      convStop();
     }
   }
+  function chatMic() {
+    var R = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!R) {
+      if (!convWarned) {
+        convWarned = 1;
+        chatPush('bot', 'المحادثة الصوتية مش مدعومة في المتصفح ده — تقدر تكتب سؤالك عادي.', true);
+      }
+      return;
+    }
+    if (convOn) { convStop(); return; }
+    convStart();
+  }
 
-  /* ---------- الشاشة ---------- */
+  /* ---------- الشاشة ---------- */  /* ---------- الشاشة ---------- */
+  function chatDayLabel(ts) {
+    try {
+      var d = new Date(Number(ts) || 0), now = new Date();
+      if (d.toDateString() === now.toDateString()) return 'النهاردة';
+      var y = new Date(now.getTime() - 86400000);
+      if (d.toDateString() === y.toDateString()) return 'امبارح';
+      return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+    } catch (e) { return ''; }
+  }
+  function chatShowLog() {
+    var panel = document.getElementById('chLogPanel');
+    var box = document.getElementById('chLogBody');
+    if (!panel || !box) return;
+    box.innerHTML = '';
+    var hist = chatRead(), lastDay = '';
+    for (var i = 0; i < hist.length; i++) {
+      var m = hist[i];
+      if (!m || !m.t) continue;
+      var day = chatDayLabel(m.ts);
+      if (day && day !== lastDay) {
+        lastDay = day;
+        var dv = document.createElement('div');
+        dv.className = 'ch-logday';
+        dv.textContent = day;
+        box.appendChild(dv);
+      }
+      box.appendChild(chatBubble(m.r === 'me' ? 'me' : 'bot', String(m.t)));
+    }
+    if (!hist.length) {
+      var e2 = document.createElement('div');
+      e2.className = 'ch-logday';
+      e2.textContent = 'مفيش كلام محفوظ لسه';
+      box.appendChild(e2);
+    }
+    panel.classList.remove('hidden');
+    try { box.scrollTop = box.scrollHeight; } catch (e) { }
+  }
+
   function openChat() {
     if (document.getElementById('msChat')) {
       document.getElementById('msChat').classList.remove('hidden');
@@ -5539,7 +5656,8 @@ if ('serviceWorker' in navigator) {
     d.innerHTML =
       '<div class="ch-top">' +
         '<span class="ch-ic">' + CHAT_FACE + '</span>' +
-        '<b>' + ASSIST_NAME + '</b><i>من بياناتك</i>' +
+        '<b>' + ASSIST_NAME + '</b>' +
+        '<button class="ch-logbtn" type="button" id="chLogBtn">السجل</button>' +
         '<button class="ch-x" type="button" id="chTts" aria-label="الصوت" style="margin-inline-start:auto">' + (chatTtsOn() ? CHAT_SPK_ON : CHAT_SPK_OFF) + '</button>' +
         '<button class="ch-x" type="button" id="chKey" aria-label="مفتاح Gemini" style="margin-inline-start:6px">' + ICON.key + '</button>' +
         '<button class="ch-x" type="button" id="chClose" aria-label="إغلاق" style="margin-inline-start:6px">' + CHAT_X + '</button>' +
@@ -5557,6 +5675,14 @@ if ('serviceWorker' in navigator) {
         '<button class="ch-lb" type="button" id="chListenKb" aria-label="اكتب بدل الكلام">' + CHAT_KB + '</button>' +
       '</div>' +
       '<div class="ch-body" id="chBody"></div>' +
+      '<div class="ch-log hidden" id="chLogPanel">' +
+        '<div class="ch-logtop">' +
+          '<button type="button" id="chLogBack">رجوع</button>' +
+          '<b>السجل</b>' +
+          '<button type="button" id="chLogClear" class="ch-logclear">مسح</button>' +
+        '</div>' +
+        '<div class="ch-logbody" id="chLogBody"></div>' +
+      '</div>' +
       '<div class="ch-foot">' +
         '<button class="ch-mic" type="button" id="chMic" aria-label="اسأل بالصوت">' + ICON.mic + '</button>' +
         '<input id="chInput" type="text" autocomplete="off" placeholder="اكتب لـ' + ASSIST_NAME + '… مثلاً: صرفت ٢٠ على" >' +
@@ -5564,17 +5690,22 @@ if ('serviceWorker' in navigator) {
       '</div>';
     document.body.appendChild(d);
 
-    var hist = chatRead(), b = chatBody();
-    for (var i = 0; i < hist.length; i++) {
-      if (hist[i] && hist[i].t) b.appendChild(chatBubble(hist[i].r === 'me' ? 'me' : 'bot', String(hist[i].t)));
-    }
-    chatPush('bot', hist.length
-      ? 'منورني يا ' + chatUser() + '. تحب تسألني عن إيه؟'
-      : 'أهلاً يا ' + chatUser() + '! أنا ' + ASSIST_NAME + '، مساعدك في التطبيق.\nاسألني عن رصيدك ومصاريفك، أو عن أي حاجة في التطبيق نفسه.');
+    chatPush('bot', 'أهلاً يا ' + chatUser() + '! أنا ' + ASSIST_NAME + '، مساعدك في التطبيق.\nتحب تسألني عن رصيدك ومصاريفك، ولا عن حاجة في التطبيق نفسه؟');
     if (!chatHasKey()) chatPush('bot', 'دوس زرار المفتاح اللي فوق وحط مفتاح Gemini — كده أقدر أرد عليك بذكاء على أي سؤال وأرد بالصوت. من غير مفتاح هجاوبك من بياناتك بس.', false);
     chatScroll();
 
     document.getElementById('chClose').addEventListener('click', function () { chatClose(); });
+    document.getElementById('chLogBtn').addEventListener('click', function () { try { chatShowLog(); } catch (e) { } });
+    document.getElementById('chLogBack').addEventListener('click', function () {
+      try { document.getElementById('chLogPanel').classList.add('hidden'); } catch (e) { }
+    });
+    document.getElementById('chLogClear').addEventListener('click', function () {
+      try {
+        var box = document.getElementById('chLogBody');
+        if (box) box.innerHTML = '<div class="ch-logday">مفيش كلام محفوظ</div>';
+        chatWrite([]);
+      } catch (e) { }
+    });
     document.getElementById('chTts').addEventListener('click', function () {
       try {
         var on = !chatTtsOn();
@@ -5630,7 +5761,7 @@ if ('serviceWorker' in navigator) {
       if (e.key === 'Enter' || e.keyCode === 13) { e.preventDefault(); try { chatSend(); } catch (e2) { chatBusy(false); } }
     });
     document.getElementById('chInput').addEventListener('focus', function () { setTimeout(chatFit, 250); });
-    document.getElementById('chListenX').addEventListener('click', function () { chatMicStop(); });
+    document.getElementById('chListenX').addEventListener('click', function () { if (convOn) { convStop('قفلت المحادثة.'); } else { chatMicStop(); } });
     document.getElementById('chListenKb').addEventListener('click', function () {
       chatMicStop();
       var inp = document.getElementById('chInput');
@@ -5646,6 +5777,7 @@ if ('serviceWorker' in navigator) {
     try { navPush(); } catch (e) { }
   }
   function chatClose() {
+    try { convStop(); } catch (e) { }
     chatMicStop();
     var d = document.getElementById('msChat');
     if (d) d.classList.add('hidden');
@@ -5668,7 +5800,7 @@ if ('serviceWorker' in navigator) {
   }
 
   /* ---------------- نسخة التطبيق + التحديث المضمون ---------------- */
-  var APP_V = '2026-12-16-11';
+  var APP_V = '2026-12-16-14';
   function msCheckVersion() {
     try {
       var x = new XMLHttpRequest();
