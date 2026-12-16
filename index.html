@@ -3054,13 +3054,25 @@ if ('serviceWorker' in navigator) {
       '<p class="hint">الأصوات والمساعد الصوتي والاشتراك والدعوات وفراد العيلة — كلها بتاعة التطبيق الأصلي ومش محتاجينها هنا.</p></section>';
   }
 
+  function assistTab() {
+    var has = !!gemKey();
+    return '<section class="card"><div class="card-head"><h2>مفتاح المساعد</h2></div>' +
+      '<p class="hint" style="margin-top:0">' +
+        (has ? 'المفتاح متسجل على تليفونك — الأسئلة العامة شغالة.'
+             : 'مفيش مفتاح دلوقتي. المفتاح للأسئلة العامة بس — رصيدك ومصاريفك وخزنك وتسجيل العمليات شغالين من غيره.') +
+      '</p>' +
+      '<div class="field"><label>مفتاح Gemini</label><input id="setGemKey" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="AIza..." value="' + esc(gemKey()) + '"></div>' +
+      '<div class="btn-row"><button class="btn-primary" data-act="saveGemKey">حفظ المفتاح</button><button class="btn-ghost" data-act="delGemKey">امسح المفتاح</button></div>' +
+      '<p class="hint">بتجيبه من Google AI Studio (aistudio.google.com/apikey). بيتخزن على تليفونك بس ومش بيتبعت لحد غير جوجل، وتقدر تمسحه في أي وقت.</p></section>';
+  }
+
   function settingsHTML() {
-    var tabs = [['money', 'الفلوس'], ['account', 'حسابي'], ['alerts', 'بلاطة والتنبيهات']];
+    var tabs = [['money', 'الفلوس'], ['account', 'حسابي'], ['alerts', 'التنبيهات'], ['assist', 'المساعد']];
     return '<div class="page-head"><button class="icon-btn" data-act="goHome" aria-label="رجوع">' + ICON.chevL + '</button><h1>الإعدادات</h1><span class="spacer"></span></div>' +
-      '<div class="seg3">' + tabs.map(function (t) {
+      '<div class="seg3" style="grid-template-columns:repeat(4,1fr)">' + tabs.map(function (t) {
         return '<button class="' + (setTab === t[0] ? 'on' : '') + '" data-act="setTab" data-tab="' + t[0] + '">' + t[1] + '</button>';
       }).join('') + '</div>' +
-      (setTab === 'money' ? moneyTab() : setTab === 'account' ? accountTab() : alertsTab()) +
+      (setTab === 'money' ? moneyTab() : setTab === 'account' ? accountTab() : setTab === 'assist' ? assistTab() : alertsTab()) +
       '<p class="hint" style="text-align:center">كل البيانات محفوظة على تليفونك بس · مفيش حساب ولا سيرفر<br>التطبيق شغال من غير نت.</p>';
   }
 
@@ -5013,6 +5025,19 @@ if ('serviceWorker' in navigator) {
       var gid = el.dataset.id;
       S.goals = S.goals.filter(function (g) { return g.id !== gid; });
       save('حذف هدف تحويش'); render(); toast('اتشال');
+    } else if (act === 'saveGemKey') {
+      var gk = document.getElementById('setGemKey');
+      var gv = String((gk && gk.value) || '').trim();
+      if (!gv) { toast('اكتب المفتاح الأول'); return; }
+      gemSet(GEM_KEY_LS, gv);
+      gemSet(GEM_MODEL_LS, '');
+      render();
+      toast('اتحفظ المفتاح');
+    } else if (act === 'delGemKey') {
+      gemSet(GEM_KEY_LS, '');
+      gemSet(GEM_MODEL_LS, '');
+      render();
+      toast('اتمسح المفتاح');
     } else if (act === 'saveProfile') {
       function fv(id) { var e2 = document.getElementById(id); return e2 ? e2.value.trim() : ''; }
       S.profile = { name: fv('pName'), phone: fv('pPhone'), instapay: fv('pInstapay'), iban: fv('pIban'), bank: fv('pBank') };
@@ -5304,7 +5329,63 @@ if ('serviceWorker' in navigator) {
       return 'عندك ' + txs.length + ' حركة مسجلة، منها ' + mt.count + ' الشهر ده.';
     if (has(/سلام|ازيك|اهلا|هاي|صباح|مساء|ازاي حالك/))
       return 'أهلاً يا ' + chatUser() + '. اسألني عن رصيدك، مصاريف الشهر، أو أي حاجة في التطبيق.';
-    return 'محتاج مفتاح Gemini عشان أجاوبك على الأسئلة العامة دي. من غير مفتاح بعرف أجاوبك عن: رصيدك وخزنك، مصاريف الشهر، دخلك، أكتر حاجة بتصرف فيها، فاضل إيه في ميزانية الشهر، الالتزامات، الدهب، والزكاة.';
+    return 'الأسئلة العامة محتاجة مفتاح Gemini — دوس زرار المفتاح فوق.\nأما رصيدك ومصاريفك وخزنك وتسجيل العمليات فشغالين من غير مفتاح.';
+  }
+
+  /* يفهم أمر عملية من الكلام المصري وينفّذه محليًا — من غير مفتاح ولا نت */
+  function chatLocalCat(s, kind) {
+    var list = (S.cats && S.cats[kind]) || [], i, nm;
+    for (i = 0; i < list.length; i++) {
+      nm = voiceNorm(list[i]).replace(/\s+/g, ' ').trim();
+      if (nm && nm.length > 1 && s.indexOf(nm) > -1) return list[i];
+    }
+    return kind === 'income' ? (list[0] || 'مرتب') : 'أخرى';
+  }
+  function chatLocalWallets(s) {
+    var out = [], list = S.wallets || [], i, j;
+    for (i = 0; i < list.length; i++) {
+      var full = voiceNorm(list[i].name || '').replace(/\s+/g, ' ').trim();
+      if (!full) continue;
+      var pos = s.indexOf(full), len = full.length;
+      if (pos < 0) {
+        var ws = full.split(' ');
+        for (j = 0; j < ws.length; j++) {
+          if (ws[j].length > 2 && s.indexOf(ws[j]) > -1) { pos = s.indexOf(ws[j]); len = ws[j].length; break; }
+        }
+      }
+      if (pos > -1) out.push({ w: list[i], pos: pos, len: len });
+    }
+    out.sort(function (a, b) { return a.pos - b.pos; });
+    return out;
+  }
+  function chatLocalIntent(text) {
+    var raw = String(text || '');
+    var s = ' ' + voiceNorm(raw).replace(/[؟?.,!،]/g, ' ').replace(/\s+/g, ' ') + ' ';
+    function has(re) { return re.test(s); }
+    var asking = /(كام|ايه|فين|ليه|هل|ازاي|مين|امتي|قد ايه)/.test(s);
+    var amount = 0;
+    try { amount = voiceNumber(raw); } catch (e) { amount = 0; }
+    amount = Number(amount) || 0;
+    var hits = chatLocalWallets(s);
+    var w1 = hits.length ? hits[0].w : ((S.wallets || []).length === 1 ? S.wallets[0] : null);
+
+    /* تحويل بين خزنتين */
+    if (!asking && has(/حول|احول|تحويل|انقل|نقل/) && amount > 0 && hits.length >= 2 && hits[0].w.id !== hits[1].w.id) {
+      return { name: 'transfer', args: { amount: amount, from: hits[0].w.name, to: hits[1].w.name } };
+    }
+    /* مسح آخر حركة */
+    if (!asking && has(/امسح|احذف|شيل/) && has(/اخر|اخيره|احدث/) && has(/حرك|عملي|مصروف|دخل/)) {
+      return { name: 'delete_last_tx', args: {} };
+    }
+    /* مصروف */
+    if (!asking && amount > 0 && w1 && has(/خصم|اخصم|صرفت|دفعت|طلعت|سحبت|اشتريت|مصروف|خصملي/)) {
+      return { name: 'add_tx', args: { type: 'out', amount: amount, wallet: w1.name, cat: chatLocalCat(s, 'expense') } };
+    }
+    /* دخل */
+    if (!asking && amount > 0 && w1 && has(/دخل|قبضت|استلمت|وارد|كسبت|مرتب|راتب/)) {
+      return { name: 'add_tx', args: { type: 'in', amount: amount, wallet: w1.name, cat: chatLocalCat(s, 'income') } };
+    }
+    return null;
   }
 
   function chatBalance() {
@@ -5706,10 +5787,19 @@ if ('serviceWorker' in navigator) {
       if (chatTtsOn()) { try { chatSpeak(String(ans || '')); } catch (e) { } }
       else if (convOn) { convAfterSpeak(); }
     }
+    var act = null;
+    try { act = chatLocalIntent(text); } catch (e) { act = null; }
+    if (act) {
+      if (think && think.parentNode) think.parentNode.removeChild(think);
+      chatBusy(false);
+      chatSending = false;
+      convFails = 0;
+      chatShowAction(act, '');
+      if (convOn && !chatTtsOn()) convAfterSpeak();
+      return;
+    }
     if (!chatHasKey()) {
-      setTimeout(function () {
-        done(chatAnswer(text) + '\n\n(عشان أرد عليك بذكاء على أي سؤال، حط مفتاح Gemini من زرار المفتاح اللي فوق.)');
-      }, 200);
+      setTimeout(function () { done(chatAnswer(text)); }, 200);
       return;
     }
     var ctx = '';
@@ -6227,7 +6317,7 @@ if ('serviceWorker' in navigator) {
 
     var greet = 'أهلاً يا ' + chatUser() + '! أنا ' + ASSIST_NAME + '، مساعدك في التطبيق.\nتحب تسألني عن رصيدك ومصاريفك، ولا عن حاجة في التطبيق نفسه؟';
     chatPush('bot', greet, true);
-    if (!chatHasKey()) chatPush('bot', 'دوس زرار المفتاح اللي فوق وحط مفتاح Gemini — كده أقدر أرد عليك بذكاء على أي سؤال وأرد بالصوت. من غير مفتاح هجاوبك من بياناتك بس.', false);
+    if (!chatHasKey()) chatPush('bot', 'مفتاح Gemini للأسئلة العامة بس — رصيدك ومصاريفك وتسجيل العمليات شغالين من غيره.\nتحطه من زرار المفتاح فوق، أو من الإعدادات ← المساعد.', false);
     chatScroll();
 
     /* أول ما الشات يفتح: الترحيب بالصوت، وأول ما يخلص المايك يفتح لوحده */
@@ -6353,7 +6443,7 @@ if ('serviceWorker' in navigator) {
   }
 
   /* ---------------- نسخة التطبيق + التحديث المضمون ---------------- */
-  var APP_V = '2026-12-16-19';
+  var APP_V = '2026-12-16-20';
   function msCheckVersion() {
     try {
       var x = new XMLHttpRequest();
