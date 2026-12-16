@@ -5776,13 +5776,30 @@ if ('serviceWorker' in navigator) {
     try { last = Number(gemGet('masareef.tts.last') || 0) || 0; } catch (e) { last = 0; }
     return (Date.now() - last) >= TTS_GAP;
   }
-  function ttsQuotaNote() {
+  var ttsBlocked = false;
+  function ttsRaw(raw) {
+    var s2 = String(raw || ''), out = '', rd = '';
     try {
-      var today = todayISO();
-      if (gemGet('masareef.tts.warned') === today) return;
-      gemSet('masareef.tts.warned', today);
-      chatPush('bot', 'صوت جوجل مش متاح دلوقتي (الكوتا خلصت) — هكمّل بالصوت العادي، وجرّب تاني بعد شوية.', true);
-    } catch (e) { }
+      var j = JSON.parse(s2);
+      if (j && j.error) {
+        out = String(j.error.message || '');
+        var d = j.error.details || [];
+        for (var i = 0; i < d.length; i++) {
+          if (d[i] && d[i].retryDelay) rd = ' · retry in ' + d[i].retryDelay;
+          if (d[i] && d[i].violations && d[i].violations[0] && d[i].violations[0].quotaId) rd += ' · ' + d[i].violations[0].quotaId;
+        }
+      }
+    } catch (e) { out = s2; }
+    if (!out) out = s2;
+    return (out + rd).replace(/\s+/g, ' ').replace(/[<>]/g, ' ').slice(0, 220);
+  }
+  function ttsQuotaNote(raw) {
+    if (ttsBlocked) return;
+    ttsBlocked = true;
+    var line = 'الكوتا خلصت — جرّب بكرة أو استخدم صوت الموبايل.';
+    var rw = ttsRaw(raw);
+    if (rw) line += '\n[429 · ' + rw + ']';
+    try { chatPush('bot', line, true); } catch (e) { }
   }
   var ttsProbe = null;
   function ttsProbeDone(ok, code, detail) {
@@ -5822,6 +5839,7 @@ if ('serviceWorker' in navigator) {
   function chatSpeak(text, force) {
     var t = String(text || '').replace(/\s+/g, ' ').trim();
     if (!t) return;
+    if (!force && !chatTtsOn()) return;
     var mode = voiceMode();
     var ck = mode + '|' + t;
     var hit = ttsCacheGet(ck);
@@ -5831,7 +5849,7 @@ if ('serviceWorker' in navigator) {
         if (o && o.d) { ttsPlay(o.d, o.m, t, ck, false); return; }
       } catch (e) { }
     }
-    if (mode !== 'google') { speakLocal(t); return; }
+    if (mode !== 'google' || ttsBlocked) { speakLocal(t); return; }
     if (!force && !ttsCanAsk()) { speakLocal(t); return; }
     gemSet('masareef.tts.last', String(Date.now()));
     var ti = 0;
@@ -5857,7 +5875,7 @@ if ('serviceWorker' in navigator) {
           speakLocal(t);
           return;
         }
-        if (x.status === 429) { ttsQuotaNote(); ttsProbeDone(false, 429, 'الكوتا خلصت'); speakLocal(t); return; }
+        if (x.status === 429) { ttsQuotaNote(x.responseText); ttsProbeDone(false, 429, ttsRaw(x.responseText)); speakLocal(t); return; }
         if (x.status !== 200) { ttsErrSay(x.status, x.responseText); speakLocal(t); return; }
         var b64 = '', mime = '';
         try {
@@ -5886,7 +5904,7 @@ if ('serviceWorker' in navigator) {
     var d = document.createElement('div');
     d.className = 'ch-b ' + (role === 'me' ? 'me' : 'bot') + (cls ? ' ' + cls : '');
     d.textContent = text;
-    if (role !== 'me' && !cls && chatHasKey()) {
+    if (role !== 'me' && !cls && chatHasKey() && chatTtsOn()) {
       try {
         var b = document.createElement('button');
         b.type = 'button';
@@ -5938,8 +5956,7 @@ if ('serviceWorker' in navigator) {
       chatBusy(false);
       chatSending = false;
       convFails = 0;
-      if (chatTtsOn()) { try { chatSpeak(String(ans || '')); } catch (e) { } }
-      else if (convOn) { convAfterSpeak(); }
+      if (convOn) { convAfterSpeak(); }
     }
     var act = null;
     try { act = chatLocalIntent(text); } catch (e) { act = null; }
@@ -5986,6 +6003,12 @@ if ('serviceWorker' in navigator) {
       done(ans);
     }, function (msg) {
       if (think && think.parentNode) think.parentNode.removeChild(think);
+      var local = '';
+      try { local = chatAnswer(text); } catch (e) { local = ''; }
+      if (local && local.indexOf('الأسئلة العامة محتاجة مفتاح') < 0) {
+        done(local);
+        return;
+      }
       chatPush('bot', msg, true);
       chatBusy(false);
       chatSending = false;
@@ -6046,7 +6069,7 @@ if ('serviceWorker' in navigator) {
     var bar = document.getElementById('chListen');
     var inp = document.getElementById('chInput');
     if (bar) bar.classList.toggle('hidden', !on);
-    if (inp) inp.classList.toggle('hidden', !!on);
+    if (inp) inp.classList.remove('hidden');
     var lt = document.querySelector('#chListen .ch-lt');
     if (lt) lt.textContent = convOn ? 'بسمعك… اتكلم' : 'بتسمعك… اتكلّم';
     var mic = document.getElementById('chMic');
@@ -6285,8 +6308,7 @@ if ('serviceWorker' in navigator) {
         card.className = 'ch-act off';
         card.querySelector('.ch-act-btns').innerHTML = '<div class="ch-act-done">' + (res.ok ? 'اتنفذت' : 'مش اتنفذت') + '</div>';
         chatPush('bot', res.msg, true);
-        if (chatTtsOn()) { try { chatSpeak(res.msg); } catch (e) { } }
-        else if (convOn) convAfterSpeak();
+        if (convOn) convAfterSpeak();
       } catch (e) {
         try { chatPush('bot', 'حصلت مشكلة وأنا بنفّذ. جرّب من الشاشات العادية.', true); } catch (e2) { }
       }
@@ -6476,14 +6498,17 @@ if ('serviceWorker' in navigator) {
 
     /* أول ما الشات يفتح: الترحيب بالصوت، وأول ما يخلص المايك يفتح لوحده */
     try {
-      if (chatTtsOn()) {
-        chatUnlockAudio();
-        convOn = true;
-        if (chatHasKey()) chatSpeak(greet); else speakLocal(greet);
-        if (convTimer) { clearTimeout(convTimer); convTimer = null; }
-        convTimer = setTimeout(function () {
-          try { if (convOn && !chatRec && !chatSending && !convSpeaking) convAfterSpeak(); } catch (e) { }
-        }, 12000);
+      /* المايك يفتح لوحده بعد الترحيب، بس لو إذن المايك متاخد قبل كده —
+         عشان الشات مايتعلقش في وضع السماع على موبايل لسه مأدنش */
+      if (navigator.permissions && navigator.permissions.query) {
+        navigator.permissions.query({ name: 'microphone' }).then(function (p) {
+          if (!p || p.state !== 'granted') return;
+          convOn = true;
+          if (convTimer) { clearTimeout(convTimer); convTimer = null; }
+          convTimer = setTimeout(function () {
+            try { if (convOn && !chatRec && !chatSending && !convSpeaking) convAfterSpeak(); } catch (e) { }
+          }, 3000);
+        }, function () { });
       }
     } catch (e) { }
 
@@ -6597,7 +6622,7 @@ if ('serviceWorker' in navigator) {
   }
 
   /* ---------------- نسخة التطبيق + التحديث المضمون ---------------- */
-  var APP_V = '2026-12-16-24';
+  var APP_V = '2026-12-16-25';
   function msCheckVersion() {
     try {
       var x = new XMLHttpRequest();
