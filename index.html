@@ -5044,6 +5044,7 @@ if ('serviceWorker' in navigator) {
   var TTS_AUTO = false;           /* يرد صوت مع كل رد */
   var CHAT_FACE = '<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="15" fill="#00a86b"/><circle cx="17.6" cy="20" r="3.2" fill="#fff"/><circle cx="30.4" cy="20" r="3.2" fill="#fff"/><path d="M16.4 29.2c2.2 3.5 5 5.2 7.6 5.2s5.4-1.7 7.6-5.2" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/></svg>';
   var CHAT_FACE_R = '<svg viewBox="0 0 48 48" aria-hidden="true">' +
+    '<path d="M13.6 8.8C17 6.4 21.2 5.4 25.2 5.6" fill="none" stroke="#fffbe6" stroke-width="2.8" stroke-linecap="round" opacity="0.38"/>' +
     '<g class="fab-eyes">' +
       '<circle cx="16.6" cy="19.2" r="5.9" fill="#fff"/>' +
       '<circle cx="31.4" cy="19.2" r="5.9" fill="#fff"/>' +
@@ -5428,7 +5429,7 @@ if ('serviceWorker' in navigator) {
   }
 
   /* ---------------- نسخة التطبيق + التحديث المضمون ---------------- */
-  var APP_V = '2026-12-16-6';
+  var APP_V = '2026-12-16-7';
   function msCheckVersion() {
     try {
       var x = new XMLHttpRequest();
