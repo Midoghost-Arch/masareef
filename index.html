@@ -60,7 +60,7 @@ input,select,textarea{font-family:inherit;font-size:16px;color:var(--ink)}
 .top-actions{margin-inline-start:auto;display:flex;gap:8px}
 .icon-btn{width:42px;height:42px;border-radius:14px;background:#fff;box-shadow:var(--shadow);display:grid;place-items:center}
 .icon-btn svg{width:20px;height:20px}
-#view{flex:1;padding:4px 14px 104px;display:flex;flex-direction:column;gap:14px;max-width:560px;width:100%;margin:0 auto}
+#view{flex:1;padding:4px 14px 136px;display:flex;flex-direction:column;gap:14px;max-width:560px;width:100%;margin:0 auto}
 #tabbar{
   position:fixed;inset-inline:0;bottom:0;z-index:30;background:rgba(255,255,255,.96);
   backdrop-filter:blur(12px);border-top:1px solid var(--line);
@@ -585,13 +585,18 @@ table.rt tfoot td{border-bottom:0;font-weight:700;padding-top:10px}
 .lock-bio:disabled{opacity:.6}
 /* ---------- المساعد (شات) ---------- */
 #msChatFab{
-  position:fixed;inset-inline-start:14px;bottom:calc(80px + env(safe-area-inset-bottom));
-  z-index:85;display:flex;align-items:center;gap:7px;height:44px;padding:0 15px 0 13px;
-  border-radius:999px;background:var(--green);color:#fff;font-weight:700;font-size:14px;
-  box-shadow:0 8px 20px rgba(0,168,107,.32);
+  position:fixed;inset-inline-start:14px;bottom:calc(78px + env(safe-area-inset-bottom));
+  z-index:85;width:52px;height:52px;border-radius:50%;background:var(--green);color:#fff;
+  display:grid;place-items:center;border:2px solid rgba(255,255,255,.8);
+  box-shadow:0 8px 20px rgba(0,168,107,.34);
+  animation:fabBreathe 3.6s ease-in-out infinite;
 }
-#msChatFab:active{transform:scale(.97)}
-#msChatFab svg{width:19px;height:19px}
+#msChatFab:active{animation:none;transform:scale(.94)}
+#msChatFab svg{width:30px;height:30px}
+#msChatFab .fab-eyes{transform-box:fill-box;transform-origin:center;animation:fabBlink 4.2s ease-in-out infinite}
+@keyframes fabBreathe{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@keyframes fabBlink{0%,90%,100%{transform:scaleY(1)}93%,95%{transform:scaleY(.12)}97%{transform:scaleY(1)}}
+@media (prefers-reduced-motion: reduce){#msChatFab{animation:none}#msChatFab .fab-eyes{animation:none}}
 #msChat{
   position:fixed;inset:0;z-index:200;background:var(--bg);
   display:flex;flex-direction:column;height:100%;overscroll-behavior:contain;
@@ -1775,7 +1780,7 @@ if ('serviceWorker' in navigator) {
     return '<button class="mic-top" data-act="voiceStart" aria-label="سجّل بالصوت" title="سجّل بالصوت">' + ICON.mic + '</button>';
   }
   function topRowHTML() {
-    return '<div class="toprow" style="padding-top:0">' + monthPicker() + voiceTopBtn() + '</div>';
+    return '<div class="toprow" style="padding-top:0">' + monthPicker() + '</div>';
   }
 
   function monthPicker() {
@@ -3007,8 +3012,7 @@ if ('serviceWorker' in navigator) {
 
   function settingsHTML() {
     var tabs = [['money', 'الفلوس'], ['account', 'حسابي'], ['alerts', 'بلاطة والتنبيهات']];
-    return '<div class="page-head"><button class="icon-btn" data-act="goHome" aria-label="رجوع">' + ICON.chevL + '</button><h1>الإعدادات</h1><span class="spacer"></span>' +
-      voiceTopBtn() + '</div>' +
+    return '<div class="page-head"><button class="icon-btn" data-act="goHome" aria-label="رجوع">' + ICON.chevL + '</button><h1>الإعدادات</h1><span class="spacer"></span></div>' +
       '<div class="seg3">' + tabs.map(function (t) {
         return '<button class="' + (setTab === t[0] ? 'on' : '') + '" data-act="setTab" data-tab="' + t[0] + '">' + t[1] + '</button>';
       }).join('') + '</div>' +
@@ -3377,7 +3381,6 @@ if ('serviceWorker' in navigator) {
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 2px 2px">' +
         '<h2 class="rpt-h" style="margin:0">تقرير ' + fmtMonth(m) + (closed ? ' <span class="tag">مقفول</span>' : '') + '</h2>' +
         '<input type="month" id="fm" data-filter="month" value="' + esc(m) + '" style="width:auto;font-family:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:#fff">' +
-        voiceTopBtn() +
       '</div>' +
 
       '<h2 class="rpt-h">الشركات</h2>' +
@@ -5026,6 +5029,7 @@ if ('serviceWorker' in navigator) {
   var ASSIST_NAME = 'مصاريفي';   /* اسم المساعد — بيتغير من هنا وبس */
   var ASSIST_URL = '';           /* لينك الـWorker بتاع جوجل — يتحط هنا لما يجهز */
   var CHAT_FACE = '<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="15" fill="#00a86b"/><circle cx="17.6" cy="20" r="3.2" fill="#fff"/><circle cx="30.4" cy="20" r="3.2" fill="#fff"/><path d="M16.4 29.2c2.2 3.5 5 5.2 7.6 5.2s5.4-1.7 7.6-5.2" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/></svg>';
+  var CHAT_FACE_R = '<svg viewBox="0 0 48 48" aria-hidden="true"><g class="fab-eyes"><circle cx="17.6" cy="20" r="3.3" fill="#fff"/><circle cx="30.4" cy="20" r="3.3" fill="#fff"/></g><path d="M16.2 29c2.3 3.6 5.1 5.4 7.8 5.4s5.5-1.8 7.8-5.4" fill="none" stroke="#fff" stroke-width="3.3" stroke-linecap="round"/></svg>';
   var CHAT_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg>';
   var CHAT_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.7 8.7 0 0 1-3.9-.9L4 21l1.4-4.1A8.5 8.5 0 0 1 12.5 3 8.5 8.5 0 0 1 21 11.5z"/></svg>';
   var CHAT_KB = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2.4"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7.5 14h9"/></svg>';
@@ -5364,7 +5368,7 @@ if ('serviceWorker' in navigator) {
     btn.id = 'msChatFab';
     btn.type = 'button';
     btn.setAttribute('aria-label', ASSIST_NAME);
-    btn.innerHTML = CHAT_ICO + '<span>' + ASSIST_NAME + '</span>';
+    btn.innerHTML = CHAT_FACE_R;
     btn.addEventListener('click', function () {
       try { openChat(); } catch (e) { try { toast('المساعد مش متاح دلوقتي'); } catch (e2) { } }
     });
