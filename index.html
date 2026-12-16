@@ -5048,11 +5048,11 @@ if ('serviceWorker' in navigator) {
   var CHAT_KEY = 'masareef.chat.v1';
   var ASSIST_NAME = 'مصاريفي';   /* اسم المساعد — بيتغير من هنا وبس */
   var GEM_KEY_LS = 'masareef.gemini.key';     /* مفتاح المستخدم — على تليفونه بس */
-  var GEM_MODEL_LS = 'masareef.gemini.model';
+  var GEM_MODEL_LS = 'masareef.gemini.model2';
   var GEM_API = 'https://generativelanguage.googleapis.com/v1beta';
-  var GEM_TTS_MODEL = 'gemini-2.5-flash-preview-tts';
+  var GEM_TEXT_MODELS = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'];
+  var GEM_TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
   var GEM_TTS_VOICE = 'Kore';
-  var GEM_FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
   var TTS_VOICE = 'ar-EG';       /* بديل محلي لو صوت جوجل فشل */
   var CHAT_SYSTEM = 'أنت «مساعد مصاريفي» — مساعد مالي جوه تطبيق مصاريفي لمستخدم مصري.\n' +
     'قواعد صارمة:\n' +
@@ -5223,42 +5223,52 @@ if ('serviceWorker' in navigator) {
   function chatHasKey() { return !!gemKey(); }
   function gemErr(code) {
     if (code === 400 || code === 403) return 'المفتاح مش صح أو مش مفعّل. دوس زرار المفتاح فوق واتأكد منه.';
-    if (code === 404) return 'الموديل مش متاح على المفتاح ده. جرّب تاني بعد شوية.';
+    if (code === 404) return 'الموديل مش متاح على المفتاح ده دلوقتي. جرّب تاني بعد شوية.';
     if (code === 429) return 'الكوتا خلصت دلوقتي. استنى دقيقة وجرّب تاني.';
     if (code >= 500) return 'سيرفر جوجل مش بيرد دلوقتي. جرّب تاني بعد شوية.';
     return 'مش قادر أوصل لجوجل. اتأكد من النت وجرّب تاني.';
   }
-  function gemModel(done) {
-    var cached = gemGet(GEM_MODEL_LS);
-    if (cached) { done(cached); return; }
+  function gemPickFromList(done) {
     var x = new XMLHttpRequest();
-    x.open('GET', GEM_API + '/models?pageSize=100', true);
+    x.open('GET', GEM_API + '/models?pageSize=200', true);
     try { x.setRequestHeader('x-goog-api-key', gemKey()); } catch (e) { }
     x.timeout = 15000;
     x.onload = function () {
-      var pick = '';
+      var best = '';
       try {
-        var d = JSON.parse(x.responseText || '{}');
-        var list = d.models || [];
+        var list = (JSON.parse(x.responseText || '{}').models) || [];
         for (var i = 0; i < list.length; i++) {
           var nm = String(list[i].name || '').replace('models/', '');
           var meth = list[i].supportedGenerationMethods || [];
           if (meth.indexOf('generateContent') < 0) continue;
-          if (/tts|image|embedding|veo|live|audio|learn/i.test(nm)) continue;
-          if (nm.indexOf('flash') < 0) continue;
-          if (!pick) pick = nm;
-          if (nm === 'gemini-2.5-flash' || nm === 'gemini-flash-latest') { pick = nm; break; }
+          if (/tts|image|embedding|veo|live|audio|learn|vision/i.test(nm)) continue;
+          if (/flash-lite/.test(nm)) { best = nm; break; }
+          if (!best && /flash/.test(nm)) best = nm;
         }
       } catch (e) { }
-      if (!pick) pick = GEM_FALLBACK_MODELS[0];
-      gemSet(GEM_MODEL_LS, pick);
-      done(pick);
+      done(best);
     };
-    x.onerror = x.ontimeout = function () { done(GEM_FALLBACK_MODELS[0]); };
-    try { x.send(); } catch (e) { done(GEM_FALLBACK_MODELS[0]); }
+    x.onerror = x.ontimeout = function () { done(''); };
+    try { x.send(); } catch (e) { done(''); }
   }
   function gemAsk(q, ctx, ok, fail) {
-    gemModel(function (model) {
+    var cands = GEM_TEXT_MODELS.slice(0);
+    var cached = gemGet(GEM_MODEL_LS);
+    if (cached && cands.indexOf(cached) < 0) cands.unshift(cached);
+    var idx = 0;
+    function tryNext() {
+      if (idx >= cands.length) {
+        gemPickFromList(function (m) {
+          if (!m) {
+            fail('مفيش موديل متاح على المفتاح ده. اتأكد إن المفتاح من Google AI Studio.', 404);
+            return;
+          }
+          if (cands.indexOf(m) < 0) cands.push(m);
+          tryNext();
+        });
+        return;
+      }
+      var model = cands[idx++];
       var payload = {
         systemInstruction: { parts: [{ text: CHAT_SYSTEM }] },
         contents: [{ role: 'user', parts: [{ text: 'بيانات المستخدم:\n' + ctx + '\n\nسؤاله: ' + q }] }],
@@ -5270,6 +5280,7 @@ if ('serviceWorker' in navigator) {
       try { x.setRequestHeader('x-goog-api-key', gemKey()); } catch (e) { }
       x.timeout = 25000;
       x.onload = function () {
+        if (x.status === 404) { tryNext(); return; }
         if (x.status !== 200) { fail(gemErr(x.status), x.status); return; }
         var out = '';
         try {
@@ -5278,11 +5289,13 @@ if ('serviceWorker' in navigator) {
           for (var i = 0; i < parts.length; i++) out += (parts[i].text || '');
         } catch (e) { }
         if (!out.replace(/\s+/g, '')) { fail('جوجل رجّع رد فاضي. جرّب تسأل بصيغة تانية.', 0); return; }
+        gemSet(GEM_MODEL_LS, model);
         ok(out.trim());
       };
       x.onerror = x.ontimeout = function () { fail('مفيش نت أو جوجل مش بيرد. جرّب تاني.', 0); };
       try { x.send(JSON.stringify(payload)); } catch (e) { fail('حصلت مشكلة في الإرسال. جرّب تاني.', 0); }
-    });
+    }
+    tryNext();
   }
   function speakLocal(t) {
     try {
@@ -5319,37 +5332,43 @@ if ('serviceWorker' in navigator) {
       chatPush('bot', 'عشان أرد بالصوت محتاج مفتاح Gemini. دوس زرار المفتاح اللي فوق وحطه، وبعدها دوس على السماعة تاني.', true);
       return;
     }
-    var payload = {
-      contents: [{ parts: [{ text: t.slice(0, 500) }] }],
-      generationConfig: {
-        responseModalities: ['AUDIO'],
-        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: GEM_TTS_VOICE } } }
-      }
-    };
-    var x = new XMLHttpRequest();
-    x.open('POST', GEM_API + '/models/' + GEM_TTS_MODEL + ':generateContent', true);
-    x.setRequestHeader('Content-Type', 'application/json');
-    try { x.setRequestHeader('x-goog-api-key', gemKey()); } catch (e) { }
-    x.timeout = 30000;
-    x.onload = function () {
-      var b64 = '', mime = '';
-      try {
-        var d = JSON.parse(x.responseText || '{}');
-        var parts = (((d.candidates || [])[0] || {}).content || {}).parts || [];
-        for (var i = 0; i < parts.length; i++) {
-          if (parts[i].inlineData && parts[i].inlineData.data) { b64 = parts[i].inlineData.data; mime = parts[i].inlineData.mimeType || ''; }
+    var ti = 0;
+    function ttsNext() {
+      if (ti >= GEM_TTS_MODELS.length) { speakLocal(t); return; }
+      var model = GEM_TTS_MODELS[ti++];
+      var payload = {
+        contents: [{ parts: [{ text: t.slice(0, 500) }] }],
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: GEM_TTS_VOICE } } }
         }
-      } catch (e) { }
-      if (!b64) { speakLocal(t); return; }
-      try {
-        var u = URL.createObjectURL(pcmWavBlob(b64, mime));
-        var a = new Audio(u);
-        a.onerror = function () { speakLocal(t); };
-        a.play();
-      } catch (e) { speakLocal(t); }
-    };
-    x.onerror = x.ontimeout = function () { speakLocal(t); };
-    try { x.send(JSON.stringify(payload)); } catch (e) { speakLocal(t); }
+      };
+      var x = new XMLHttpRequest();
+      x.open('POST', GEM_API + '/models/' + model + ':generateContent', true);
+      x.setRequestHeader('Content-Type', 'application/json');
+      try { x.setRequestHeader('x-goog-api-key', gemKey()); } catch (e) { }
+      x.timeout = 30000;
+      x.onload = function () {
+        var b64 = '', mime = '';
+        try {
+          var d = JSON.parse(x.responseText || '{}');
+          var parts = (((d.candidates || [])[0] || {}).content || {}).parts || [];
+          for (var i = 0; i < parts.length; i++) {
+            if (parts[i].inlineData && parts[i].inlineData.data) { b64 = parts[i].inlineData.data; mime = parts[i].inlineData.mimeType || ''; }
+          }
+        } catch (e) { }
+        if (!b64) { ttsNext(); return; }
+        try {
+          var u = URL.createObjectURL(pcmWavBlob(b64, mime));
+          var a = new Audio(u);
+          a.onerror = function () { speakLocal(t); };
+          a.play();
+        } catch (e) { speakLocal(t); }
+      };
+      x.onerror = x.ontimeout = function () { speakLocal(t); };
+      try { x.send(JSON.stringify(payload)); } catch (e) { speakLocal(t); }
+    }
+    ttsNext();
   }
 
   function chatBody() { return document.getElementById('chBody'); }
@@ -5609,7 +5628,7 @@ if ('serviceWorker' in navigator) {
   }
 
   /* ---------------- نسخة التطبيق + التحديث المضمون ---------------- */
-  var APP_V = '2026-12-16-9';
+  var APP_V = '2026-12-16-10';
   function msCheckVersion() {
     try {
       var x = new XMLHttpRequest();
