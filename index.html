@@ -3077,7 +3077,7 @@ if ('serviceWorker' in navigator) {
     var vm = 'device';
     try { vm = voiceMode(); } catch (e) { vm = 'device'; }
     if (vm !== 'google') {
-      if (!arVoices().length) { voiceNote(true); show(false, 'nokey', 'مفيش مفتاح Gemini ولا صوت عربي على الموبايل'); return; }
+      if (!arVoices().length) { voiceNote(true); show(false, 'novoice', 'مفيش صوت عربي على الموبايل — ' + VOICE_STEPS); return; }
       speakLocal(line);
       show(true, 200, '');
       return;
@@ -3090,15 +3090,15 @@ if ('serviceWorker' in navigator) {
   function voicePickerHTML() {
     var arv = arVoices(), cur = '', i;
     try { cur = gemGet(LS_VOICE); } catch (e) { cur = ''; }
-    var opts = '<option value="auto"' + (!cur || cur === 'auto' ? ' selected' : '') + '>تلقائي (جوجل لو فيه مفتاح، وإلا صوت الموبايل)</option>' +
-      '<option value="google"' + (cur === 'google' ? ' selected' : '') + '>صوت جوجل (يحتاج مفتاح)' + (chatHasKey() ? '' : ' — مفيش مفتاح دلوقتي') + '</option>';
+    var opts = '<option value="auto"' + (!cur || cur === 'auto' || cur === '' ? ' selected' : '') + '>صوت الموبايل (الافتراضي)</option>' +
+      '<option value="google"' + (cur === 'google' ? ' selected' : '') + '>صوت جوجل (يحتاج مفتاح)</option>';
     for (i = 0; i < arv.length; i++) {
       var nm = String(arv[i].name || ''), lg = String(arv[i].lang || '');
       opts += '<option value="' + esc(nm) + '"' + (nm === cur ? ' selected' : '') + '>' + esc(nm + ' — ' + lg) + '</option>';
     }
     var hint = arv.length
-      ? 'الصوت اللي بيقرا ردود المساعد. «صوت جوجل» بيشتغل لما يكون فيه مفتاح، وهو أحسن من صوت الموبايل.'
-      : 'الموبايل ده مفيهوش أي صوت عربي متسطّب، فصوت الموبايل مش هينفع. حط مفتاح Gemini واختار «صوت جوجل» وهو اللي هيقرا.';
+      ? 'الافتراضي إن الرد يتقرا بصوت الموبايل. لو عايز صوت جوجل اختاره من القائمة (بيحتاج مفتاح، وكوتته المجانية محدودة).'
+      : 'الموبايل ده مفيهوش صوت عربي متسطّب. عشان صوت الموبايل يشتغل: ' + VOICE_STEPS + ' ولو مش عايز تنزّل، اختار «صوت جوجل» بعد ما تحط المفتاح.';
     return '<p class="hint" style="margin-top:0' + (arv.length ? '' : ';color:var(--red)') + '">' + hint + '</p>' +
       '<div class="field"><label>الصوت</label><select data-voice id="setVoice">' + opts + '</select></div>' +
       '<button class="btn-ghost" data-act="testVoice" id="voiceTestBtn">جرّب الصوت</button>' +
@@ -5761,9 +5761,13 @@ if ('serviceWorker' in navigator) {
     var want = '';
     try { want = gemGet(LS_VOICE); } catch (e) { want = ''; }
     if (want === 'google') return chatHasKey() ? 'google' : 'device';
-    if (!want || want === 'auto') return chatHasKey() ? 'google' : 'device';
-    return 'device';
+    return 'device';      /* صوت الموبايل هو الافتراضي */
   }
+  function ttsPossible() {
+    try { if (voiceMode() === 'google' && chatHasKey()) return true; } catch (e) { }
+    return arVoices().length > 0;
+  }
+  var VOICE_STEPS = 'إعدادات أندرويد ← اللغة والإدخال ← تحويل النص لكلام ← محرك Google ← تنزيل حزمة العربي.';
   function ttsCacheGet(t) {
     try { return LS ? (LS.getItem('masareef.tts.' + ttsHash(t)) || '') : ''; } catch (e) { return ''; }
   }
@@ -5805,9 +5809,8 @@ if ('serviceWorker' in navigator) {
   function ttsQuotaNote(raw) {
     if (ttsBlocked) return;
     ttsBlocked = true;
-    var line = 'الكوتا خلصت — جرّب بكرة أو استخدم صوت الموبايل.';
-    var rw = ttsRaw(raw);
-    if (rw) line += '\n[429 · ' + rw + ']';
+    var line = 'كوتة الصوت المجانية خلصت — هيتقرأ بصوت الموبايل.';
+    if (!arVoices().length) line += '\nومفيش صوت عربي على الموبايل. تحطه من: ' + VOICE_STEPS;
     try { chatPush('bot', line, true); } catch (e) { }
   }
   var ttsProbe = null;
@@ -5913,7 +5916,7 @@ if ('serviceWorker' in navigator) {
     var d = document.createElement('div');
     d.className = 'ch-b ' + (role === 'me' ? 'me' : 'bot') + (cls ? ' ' + cls : '');
     d.textContent = text;
-    if (role !== 'me' && !cls && chatHasKey() && chatTtsOn()) {
+    if (role !== 'me' && !cls && chatTtsOn() && ttsPossible()) {
       try {
         var b = document.createElement('button');
         b.type = 'button';
@@ -6108,6 +6111,7 @@ if ('serviceWorker' in navigator) {
     if (!el) return;
     el.classList.remove('ok', 'warn', 'bad');
     if (state === 'mic') { el.classList.add('bad'); el.setAttribute('aria-label', 'المايك مقفول'); }
+    else if (state === 'novoice') { el.classList.add('warn'); el.setAttribute('aria-label', 'مفيش صوت عربي على الموبايل'); }
     else if (state === 'nokey') { el.classList.add('warn'); el.setAttribute('aria-label', 'مفتاح Gemini ناقص'); }
     else { el.classList.add('ok'); el.setAttribute('aria-label', 'الصوت جاهز'); }
   }
@@ -6116,9 +6120,10 @@ if ('serviceWorker' in navigator) {
       var hasKey = chatHasKey();
       if (navigator.permissions && navigator.permissions.query) {
         navigator.permissions.query({ name: 'microphone' }).then(function (p) {
-          chatStatPaint(p && p.state === 'denied' ? 'mic' : (hasKey ? 'ok' : 'nokey'));
-        }, function () { chatStatPaint(hasKey ? 'ok' : 'nokey'); });
-      } else chatStatPaint(hasKey ? 'ok' : 'nokey');
+          var base = !ttsPossible() ? 'novoice' : (hasKey ? 'ok' : 'nokey');
+          chatStatPaint(p && p.state === 'denied' ? 'mic' : base);
+        }, function () { chatStatPaint(!ttsPossible() ? 'novoice' : (hasKey ? 'ok' : 'nokey')); });
+      } else chatStatPaint(!ttsPossible() ? 'novoice' : (hasKey ? 'ok' : 'nokey'));
     } catch (e) { }
   }
   function micErrText(code) {
@@ -6603,7 +6608,11 @@ if ('serviceWorker' in navigator) {
         if (navigator.permissions && navigator.permissions.query) {
           navigator.permissions.query({ name: 'microphone' }).then(function (p) {
             var st = p && p.state;
+            var vline = ttsPossible()
+              ? 'القراءة بالصوت شغالة' + (voiceMode() === 'google' ? ' بصوت جوجل.' : ' بصوت الموبايل.')
+              : ('مفيش صوت عربي على الموبايل، فالقراءة مش هتشتغل. تحطه من: ' + VOICE_STEPS);
             micNote((st === 'denied' ? micErrText('NotAllowedError') : (st === 'granted' ? 'المايك مسمح للموقع وجاهز.' : 'كروم لسه ما أخدش إذن المايك — أول ما تدوس زرار المايك هيسألك.'))
+              + '\n' + vline
               + (hasKey ? '' : '\nومفتاح Gemini مش محفوظ: الأسئلة العامة محتاجة مفتاح، والعمليات والأرقام شغالة من غيره.'));
           }, function () { });
         } else micNote(hasKey ? 'المايك جاهز.' : 'مفتاح Gemini مش محفوظ — الأسئلة العامة محتاجة مفتاح.');
@@ -6720,7 +6729,7 @@ if ('serviceWorker' in navigator) {
   }
 
   /* ---------------- نسخة التطبيق + التحديث المضمون ---------------- */
-  var APP_V = '2026-12-17-26';
+  var APP_V = '2026-12-17-27';
   function msCheckVersion() {
     try {
       var x = new XMLHttpRequest();
