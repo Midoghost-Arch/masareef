@@ -1,5 +1,5 @@
 /* مصاريفي — service worker: يخلي التطبيق يفتح أوفلاين ويجيب أي تحديث جديد أول ما النت يبقى موجود */
-const CACHE = 'masareef-2026-12-17-chat41';
+const CACHE = 'masareef-2026-12-17-chat42';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './favicon-32.png'];
 const ROOT_PATHS = ['/masareef/', '/masareef/index.html'];
 
