@@ -616,6 +616,13 @@ table.rt tfoot td{border-bottom:0;font-weight:700;padding-top:10px}
 #msChat .ch-quick button{display:flex;align-items:center;gap:6px;background:var(--green);color:#fff;border-radius:999px;padding:8px 14px;font-size:13.5px;font-weight:800;flex:0 0 auto}
 #msChat .ch-quick span{font-size:11.5px;color:var(--muted)}
 #msChat .ch-lt{white-space:nowrap}
+#msChat .ch-stat{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;margin-inline-start:5px;color:#fff}
+#msChat .ch-stat svg{width:15px;height:15px}
+#msChat .ch-stat.ok{background:rgba(255,255,255,.28);color:#fff}
+#msChat .ch-stat.warn{background:#ffd76e;color:#4a3400}
+#msChat .ch-stat.bad{background:#ff6b6b;color:#fff}
+#msChat .ch-micnote{border:1.5px solid var(--red)}
+#msChat .ch-micnote .ch-typebtn{margin-top:8px;display:inline-block;background:var(--green);color:#fff;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:800}
 #msChat .ch-body{flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 12px 6px;display:flex;flex-direction:column;gap:9px}
 #msChat .ch-b{max-width:87%;padding:10px 13px;border-radius:15px;font-size:15px;line-height:1.65;white-space:pre-wrap;word-break:break-word;box-shadow:0 1px 2px rgba(15,31,26,.05)}
 #msChat .ch-b.bot{background:#fff;border:1px solid var(--line);align-self:flex-start;border-start-start-radius:6px;color:var(--ink)}
@@ -5083,11 +5090,13 @@ if ('serviceWorker' in navigator) {
       gemSet(GEM_KEY_LS, gv);
       gemSet(GEM_MODEL_LS, '');
       render();
+      try { chatStatUpdate(); } catch (e) { }
       toast('اتحفظ المفتاح');
     } else if (act === 'delGemKey') {
       gemSet(GEM_KEY_LS, '');
       gemSet(GEM_MODEL_LS, '');
       render();
+      try { chatStatUpdate(); } catch (e) { }
       toast('اتمسح المفتاح');
     } else if (act === 'saveProfile') {
       function fv(id) { var e2 = document.getElementById(id); return e2 ? e2.value.trim() : ''; }
@@ -6094,6 +6103,77 @@ if ('serviceWorker' in navigator) {
     if (!convOn) return;
     setTimeout(function () { if (convOn && !convSpeaking && !chatSending) convListen(); }, 300);
   }
+  function chatStatPaint(state) {
+    var el = document.getElementById('chStat');
+    if (!el) return;
+    el.classList.remove('ok', 'warn', 'bad');
+    if (state === 'mic') { el.classList.add('bad'); el.setAttribute('aria-label', 'المايك مقفول'); }
+    else if (state === 'nokey') { el.classList.add('warn'); el.setAttribute('aria-label', 'مفتاح Gemini ناقص'); }
+    else { el.classList.add('ok'); el.setAttribute('aria-label', 'الصوت جاهز'); }
+  }
+  function chatStatUpdate() {
+    try {
+      var hasKey = chatHasKey();
+      if (navigator.permissions && navigator.permissions.query) {
+        navigator.permissions.query({ name: 'microphone' }).then(function (p) {
+          chatStatPaint(p && p.state === 'denied' ? 'mic' : (hasKey ? 'ok' : 'nokey'));
+        }, function () { chatStatPaint(hasKey ? 'ok' : 'nokey'); });
+      } else chatStatPaint(hasKey ? 'ok' : 'nokey');
+    } catch (e) { }
+  }
+  function micErrText(code) {
+    if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'NotAllowedError' || code === 'SecurityError')
+      return 'المايك محظور للموقع، فمش قادر أسمعك.\nافتح إعدادات كروم ← إعدادات المواقع ← المايكروفون ← اسمح للموقع ده، أو دوس علامة القفل 🔒 جنب اللينك ← المايك ← سماح، وبعدها جرّب زرار المايك تاني.';
+    if (code === 'audio-capture' || code === 'NotFoundError')
+      return 'مفيش مايك متاح — كروم مش لاقي مايك على الجهاز. اتأكد إن مفيش سماعة بلوتوث واخدة المايك، وجرّب تاني.';
+    if (code === 'network')
+      return 'التعرف على الكلام محتاج نت لحظة التسجيل — النت واقع أو ضعيف. وصّل النت وجرّب تاني، أو اكتب سؤالك.';
+    if (code === 'language-not-supported')
+      return 'التعرف على العربي مش مدعوم على الجهاز ده. اكتب سؤالك، أو نزّل حزمة العربي من إعدادات كروم.';
+    if (code === 'aborted')
+      return 'التسجيل اتلغى قبل ما يخلص. جرّب زرار المايك تاني.';
+    if (code === 'busy')
+      return 'المايك مشغول في تطبيق تاني. اقفل التطبيق التاني وجرّب.';
+    if (code === 'no-speech')
+      return 'مسمعتش كلام. قرّب من المايك واتكلم بعد ما شريط «بسمعك» يظهر.';
+    return 'المايك مش شغال دلوقتي' + (code ? ' (' + code + ')' : '') + '. اكتب سؤالك وأنا أرد عليك عادي.';
+  }
+  function micNote(text) {
+    try {
+      var d = document.createElement('div');
+      d.className = 'ch-b bot ch-micnote';
+      var p = document.createElement('div');
+      p.textContent = text;
+      d.appendChild(p);
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ch-typebtn';
+      b.textContent = 'اكتب بدل الكلام';
+      b.addEventListener('click', function () {
+        try { convStop(); } catch (e) { }
+        try { chatMicStop(); } catch (e) { }
+        var inp = document.getElementById('chInput');
+        if (inp) { inp.classList.remove('hidden'); try { inp.focus(); } catch (e) { } }
+        chatListening(false);
+      });
+      d.appendChild(b);
+      var body = chatBody();
+      if (body) { body.appendChild(d); chatScroll(); }
+      var list = chatRead(); list.push({ r: 'bot', t: text, ts: Date.now() }); chatWrite(list);
+    } catch (e) { }
+  }
+  function micEnsure(cb) {
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { cb(true); return; }
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
+        try { st.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { }
+        cb(true);
+      }, function (err) {
+        cb(false, String((err && err.name) || 'NotAllowedError'));
+      });
+    } catch (e) { cb(true); }
+  }
+
   function convStart() {
     var R = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!R) {
@@ -6134,9 +6214,11 @@ if ('serviceWorker' in navigator) {
       };
       r.onerror = function (e) {
         var code = String((e && e.error) || '');
-        if (code === 'not-allowed' || code === 'service-not-allowed') { convStop('محتاج إذن المايك عشان المحادثة تشتغل.'); return; }
-        if (code === 'audio-capture') { convStop('مفيش مايك متاح.'); return; }
-        /* no-speech أو غيره: نكمل ونحاول تاني لو لسه في الوقت */
+        if (code === 'no-speech') return;      /* بنحاول تاني في onend */
+        if (convTimer) { clearTimeout(convTimer); convTimer = null; }
+        try { convStop(); } catch (e2) { }
+        chatListening(false);
+        micNote(micErrText(code));
       };
       r.onend = function () {
         chatRec = null;
@@ -6148,7 +6230,7 @@ if ('serviceWorker' in navigator) {
       if (convTimer) clearTimeout(convTimer);
       convTimer = setTimeout(function () {
         convTimer = null;
-        if (convOn && !convSpeaking && !chatSending) convStop('مسمعتش كلام — قفلت المحادثة. دوس المايك لو عايز تكمّل.');
+        if (convOn && !convSpeaking && !chatSending) { try { convStop(); } catch (e) { } micNote('مسمعتش كلام — قفلت المحادثة. دوس المايك لو عايز تكمّل، أو اكتب سؤالك.'); }
       }, 12000);
     } catch (e) {
       convStop();
@@ -6157,14 +6239,15 @@ if ('serviceWorker' in navigator) {
   function chatMic() {
     var R = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!R) {
-      if (!convWarned) {
-        convWarned = 1;
-        chatPush('bot', 'المحادثة الصوتية مش مدعومة في المتصفح ده — تقدر تكتب سؤالك عادي.', true);
-      }
+      micNote('المتصفح ده مش بيدعم الإدخال بالصوت. اكتب سؤالك وأنا أرد عليك عادي.');
       return;
     }
     if (convOn) { convStop(); return; }
-    convStart();
+    micEnsure(function (ok, errName) {
+      if (!ok) { micNote(micErrText(errName || 'NotAllowedError')); chatStatUpdate(); return; }
+      convStart();
+      chatStatUpdate();
+    });
   }
 
   /* ---------- الشاشة ---------- */  /* ---------- الشاشة ---------- */
@@ -6453,6 +6536,7 @@ if ('serviceWorker' in navigator) {
       '<div class="ch-top">' +
         '<span class="ch-ic">' + CHAT_FACE + '</span>' +
         '<b>' + ASSIST_NAME + '</b>' +
+        '<span class="ch-stat ok" id="chStat" role="button" aria-label="حالة الصوت">' + ICON.mic + '</span>' +
         '<button class="ch-logbtn" type="button" id="chLogBtn">السجل</button>' +
         '<button class="ch-logbtn" type="button" id="chWalBtn">المحافظ</button>' +
         '<button class="ch-x" type="button" id="chTts" aria-label="الصوت" style="margin-inline-start:auto">' + (chatTtsOn() ? CHAT_SPK_ON : CHAT_SPK_OFF) + '</button>' +
@@ -6503,15 +6587,29 @@ if ('serviceWorker' in navigator) {
       if (navigator.permissions && navigator.permissions.query) {
         navigator.permissions.query({ name: 'microphone' }).then(function (p) {
           if (!p || p.state !== 'granted') return;
-          convOn = true;
           if (convTimer) { clearTimeout(convTimer); convTimer = null; }
           convTimer = setTimeout(function () {
-            try { if (convOn && !chatRec && !chatSending && !convSpeaking) convAfterSpeak(); } catch (e) { }
-          }, 3000);
+            convTimer = null;
+            try { if (!convOn && !chatRec && !chatSending && !convSpeaking) { convOn = true; convAfterSpeak(); } } catch (e) { }
+          }, 1500);
         }, function () { });
       }
     } catch (e) { }
 
+    var statEl = document.getElementById('chStat');
+    if (statEl) statEl.addEventListener('click', function () {
+      try {
+        var hasKey = chatHasKey();
+        if (navigator.permissions && navigator.permissions.query) {
+          navigator.permissions.query({ name: 'microphone' }).then(function (p) {
+            var st = p && p.state;
+            micNote((st === 'denied' ? micErrText('NotAllowedError') : (st === 'granted' ? 'المايك مسمح للموقع وجاهز.' : 'كروم لسه ما أخدش إذن المايك — أول ما تدوس زرار المايك هيسألك.'))
+              + (hasKey ? '' : '\nومفتاح Gemini مش محفوظ: الأسئلة العامة محتاجة مفتاح، والعمليات والأرقام شغالة من غيره.'));
+          }, function () { });
+        } else micNote(hasKey ? 'المايك جاهز.' : 'مفتاح Gemini مش محفوظ — الأسئلة العامة محتاجة مفتاح.');
+      } catch (e) { }
+    });
+    chatStatUpdate();
     document.getElementById('chClose').addEventListener('click', function () { chatClose(); });
     document.getElementById('chLogBtn').addEventListener('click', function () { try { chatShowLog(); } catch (e) { } });
     var wb1 = document.getElementById('chWalBtn');
@@ -6622,7 +6720,7 @@ if ('serviceWorker' in navigator) {
   }
 
   /* ---------------- نسخة التطبيق + التحديث المضمون ---------------- */
-  var APP_V = '2026-12-16-25';
+  var APP_V = '2026-12-17-26';
   function msCheckVersion() {
     try {
       var x = new XMLHttpRequest();
