@@ -5787,6 +5787,7 @@ if ('serviceWorker' in navigator) {
     return (Date.now() - last) >= TTS_GAP;
   }
   var ttsBlocked = false;
+  var autoSay = false;      /* الرد يتكلم لوحده بعد ما هو يسأل، من غير ما يدوس 🔊 */
   function ttsRaw(raw) {
     var s2 = String(raw || ''), out = '', rd = '';
     try {
@@ -5940,6 +5941,10 @@ if ('serviceWorker' in navigator) {
     b.appendChild(chatBubble(role, text));
     if (save) { var list = chatRead(); list.push({ r: role, t: text, ts: Date.now() }); chatWrite(list); }
     chatScroll();
+    if (role !== 'me' && autoSay && String(text || '').replace(/\s+/g, ' ').trim().length > 1) {
+      autoSay = false;
+      setTimeout(function () { try { chatSpeak(text); } catch (e) { } }, 90);
+    }
   }
   function chatFit() {
     var el = document.getElementById('msChat');
@@ -5961,6 +5966,8 @@ if ('serviceWorker' in navigator) {
     var text = String(inp.value || '').replace(/\s+$/, '');
     if (!text) return;
     inp.value = '';
+    autoSay = true;
+    setTimeout(function () { autoSay = false; }, 25000);   /* لو مفيش رد خالص */
     chatPush('me', text, true);
     chatBusy(true);
     chatSending = true;
@@ -6586,6 +6593,7 @@ if ('serviceWorker' in navigator) {
     document.body.appendChild(d);
 
     var greet = 'أهلاً يا ' + chatUser() + '! أنا ' + ASSIST_NAME + '، مساعدك في التطبيق.\nتحب تسألني عن رصيدك ومصاريفك، ولا عن حاجة في التطبيق نفسه؟';
+    autoSay = false;
     chatPush('bot', greet, true);
     if (!chatHasKey()) chatPush('bot', 'مفتاح Gemini للأسئلة العامة بس — رصيدك ومصاريفك وتسجيل العمليات شغالين من غيره.\nتحطه من زرار المفتاح فوق، أو من الإعدادات ← المساعد.', false);
     chatScroll();
@@ -6734,7 +6742,7 @@ if ('serviceWorker' in navigator) {
   }
 
   /* ---------------- نسخة التطبيق + التحديث المضمون ---------------- */
-  var APP_V = '2026-12-17-29';
+  var APP_V = '2026-12-17-30';
   function msCheckVersion() {
     try {
       var x = new XMLHttpRequest();
