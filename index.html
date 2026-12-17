@@ -5173,7 +5173,7 @@ if ('serviceWorker' in navigator) {
   var GEM_MODEL_LS = 'masareef.gemini.model2';
   var GEM_API = 'https://generativelanguage.googleapis.com/v1beta';
   var GEM_TEXT_MODELS = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'];
-  var GEM_TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-2.5-flash-preview-tts'];
+  var GEM_TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts'];
   var TTS_PROMPT = 'اقرأ النص التالي بصوت مصري طبيعي وواضح: ';
   var GEM_TTS_VOICE = 'Achird';
   var TTS_GAP = 5000;          /* أقل مدة بين طلبين صوت */
@@ -5765,7 +5765,8 @@ if ('serviceWorker' in navigator) {
   }
   function ttsPossible() {
     try { if (voiceMode() === 'google' && chatHasKey()) return true; } catch (e) { }
-    return arVoices().length > 0;
+    if (arVoices().length) return true;
+    return chatHasKey();      /* مفيش صوت عربي على الموبايل، بس فيه مفتاح → صوت جوجل */
   }
   var VOICE_STEPS = 'إعدادات أندرويد ← اللغة والإدخال ← تحويل النص لكلام ← محرك Google ← تنزيل حزمة العربي.';
   function ttsCacheGet(t) {
@@ -5853,6 +5854,11 @@ if ('serviceWorker' in navigator) {
     if (!t) return;
     if (!force && !chatTtsOn()) return;
     var mode = voiceMode();
+    if (mode !== 'google') {
+      if (arVoices().length) { speakLocal(t); return; }
+      if (!chatHasKey()) { voiceNote(); return; }
+      mode = 'google';           /* مفيش صوت عربي على الموبايل → نقرا بصوت جوجل */
+    }
     var ck = mode + '|' + t;
     var hit = ttsCacheGet(ck);
     if (hit) {
@@ -5861,7 +5867,7 @@ if ('serviceWorker' in navigator) {
         if (o && o.d) { ttsPlay(o.d, o.m, t, ck, false); return; }
       } catch (e) { }
     }
-    if (mode !== 'google' || ttsBlocked) { speakLocal(t); return; }
+    if (ttsBlocked) { speakLocal(t); return; }
     if (!force && !ttsCanAsk()) { speakLocal(t); return; }
     gemSet('masareef.tts.last', String(Date.now()));
     var ti = 0;
@@ -5887,7 +5893,13 @@ if ('serviceWorker' in navigator) {
           speakLocal(t);
           return;
         }
-        if (x.status === 429) { ttsQuotaNote(x.responseText); ttsProbeDone(false, 429, ttsRaw(x.responseText)); speakLocal(t); return; }
+        if (x.status === 429) {
+          if (ti < GEM_TTS_MODELS.length) { ttsNext(); return; }
+          ttsQuotaNote(x.responseText);
+          ttsProbeDone(false, 429, ttsRaw(x.responseText));
+          speakLocal(t);
+          return;
+        }
         if (x.status !== 200) { ttsErrSay(x.status, x.responseText); speakLocal(t); return; }
         var b64 = '', mime = '';
         try {
@@ -6729,7 +6741,7 @@ if ('serviceWorker' in navigator) {
   }
 
   /* ---------------- نسخة التطبيق + التحديث المضمون ---------------- */
-  var APP_V = '2026-12-17-27';
+  var APP_V = '2026-12-17-28';
   function msCheckVersion() {
     try {
       var x = new XMLHttpRequest();
